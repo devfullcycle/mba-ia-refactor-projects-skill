@@ -1,30 +1,23 @@
 import logging
-from flask import request, jsonify
-from models.pedido_model import PedidoModel
+from flask import jsonify, request
 from config.settings import Config
+from middlewares.error_handler import NotFoundError, ValidationError
+from models.pedido_model import PedidoModel
+from .validators import validar_payload_pedido
 
 logger = logging.getLogger(__name__)
+
 
 class PedidoController:
     @staticmethod
     def criar_pedido():
-        dados = request.get_json()
-        if not dados:
-            return jsonify({"erro": "Dados inválidos"}), 400
-
-        usuario_id = dados.get("usuario_id")
-        itens = dados.get("itens", [])
-
-        if not usuario_id:
-            return jsonify({"erro": "Usuario ID é obrigatório"}), 400
-        if not itens or not isinstance(itens, list) or len(itens) == 0:
-            return jsonify({"erro": "Pedido deve ter pelo menos 1 item"}), 400
+        usuario_id, itens = validar_payload_pedido(request.get_json(silent=True))
 
         resultado = PedidoModel.criar(usuario_id, itens)
         if "erro" in resultado:
-            return jsonify({"erro": resultado["erro"], "sucesso": False}), 400
+            raise ValidationError(resultado["erro"])
 
-        logger.info(f"Pedido {resultado['pedido_id']} criado para usuario {usuario_id}")
+        logger.info("Pedido %s criado para usuario %s", resultado["pedido_id"], usuario_id)
         return jsonify({
             "dados": resultado,
             "sucesso": True,
@@ -43,17 +36,17 @@ class PedidoController:
 
     @staticmethod
     def atualizar_status_pedido(pedido_id):
-        dados = request.get_json()
-        if not dados:
-            return jsonify({"erro": "Dados inválidos"}), 400
+        dados = request.get_json(silent=True)
+        if not isinstance(dados, dict) or not dados:
+            raise ValidationError("Dados inválidos")
 
         novo_status = dados.get("status", "")
         if novo_status not in Config.VALID_ORDER_STATUSES:
-            return jsonify({"erro": "Status inválido"}), 400
+            raise ValidationError("Status inválido")
 
         atualizado = PedidoModel.atualizar_status(pedido_id, novo_status)
         if not atualizado:
-            return jsonify({"erro": "Pedido não encontrado"}), 404
+            raise NotFoundError("Pedido não encontrado")
 
-        logger.info(f"Status do pedido {pedido_id} alterado para {novo_status}")
+        logger.info("Status do pedido %s alterado para %s", pedido_id, novo_status)
         return jsonify({"sucesso": True, "mensagem": "Status atualizado"}), 200

@@ -1,5 +1,6 @@
 from .database import get_db
 
+
 class ProdutoModel:
     @staticmethod
     def _format_row(row):
@@ -88,18 +89,20 @@ class ProdutoModel:
 
     @classmethod
     def deletar(cls, produto_id):
-        """Executa exclusão segura preservando integridade referencial."""
+        """Executa exclusão segura em transação atômica preservando integridade referencial."""
         db = get_db()
         cursor = db.cursor()
-        # Verificar se existem itens de pedidos vinculados
-        cursor.execute("SELECT COUNT(*) FROM itens_pedido WHERE produto_id = ?", (produto_id,))
-        if cursor.fetchone()[0] > 0:
-            # Soft delete para não quebrar histórico de pedidos
-            cursor.execute("UPDATE produtos SET ativo = 0 WHERE id = ?", (produto_id,))
-        else:
-            cursor.execute("DELETE FROM produtos WHERE id = ?", (produto_id,))
-        db.commit()
-        return True
+        try:
+            cursor.execute("SELECT COUNT(*) FROM itens_pedido WHERE produto_id = ?", (produto_id,))
+            if cursor.fetchone()[0] > 0:
+                cursor.execute("UPDATE produtos SET ativo = 0 WHERE id = ?", (produto_id,))
+            else:
+                cursor.execute("DELETE FROM produtos WHERE id = ?", (produto_id,))
+            db.commit()
+            return True
+        except Exception:
+            db.rollback()
+            raise
 
     @classmethod
     def contar(cls):

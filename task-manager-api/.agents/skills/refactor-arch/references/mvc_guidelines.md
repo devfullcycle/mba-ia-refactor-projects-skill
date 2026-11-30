@@ -128,6 +128,7 @@ src/
   - Capturar exceções não tratadas globalmente.
   - Registrar logs com nível de detalhe adequado (usando o módulo padrão de log da linguagem).
   - Responder ao cliente com formato JSON uniforme e sem expor stacktraces internos em ambiente de produção.
+  - Concentrar guardas de acesso reutilizáveis (ex.: `require_admin_token` / `requireAdminToken`) aplicadas a toda rota administrativa ou destrutiva, com segredo lido do ambiente **sem default** e comparação em tempo constante.
 
 ---
 
@@ -136,5 +137,6 @@ src/
 Ao refatorar qualquer projeto:
 1. **Preservar Contratos de API de Negócio**: Todos os endpoints de negócio existentes, métodos HTTP, parâmetros aceitos e formato das respostas JSON válidas devem continuar respondendo conforme os contratos originais da aplicação.
    - *Exceção para Endpoints de Infraestrutura / Health Checks (`/health`)*: Devem ser simplificados para validação atômica de conectividade (`SELECT 1`), eliminando contagens agregadas (`COUNT(*)`) ou scans desnecessários que sobrecarregam o banco em sondas periódicas (probes).
+   - *Exceção para Correções de Segurança exigidas pela Recommendation*: Preservar o contrato **nunca** justifica manter um comportamento inseguro apontado no relatório. Rotas administrativas destrutivas passam a exigir credencial (ou são removidas), campos de senha passam a ser obrigatórios (sem fallback padrão), campos sensíveis saem das respostas. Essas mudanças de contrato devem ser registradas no relatório e no README do projeto.
 2. **Preservar a Base de Dados**: As tabelas e dados seed pré-existentes devem ser mantidos e acessíveis.
 3. **Validar a Execução**: A aplicação deve inicializar sem falhas e responder a testes de saúde e chamadas aos endpoints.

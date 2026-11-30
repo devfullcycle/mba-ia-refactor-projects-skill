@@ -1,7 +1,7 @@
-from database import db
 from datetime import datetime, timezone
-import hashlib
 from werkzeug.security import generate_password_hash, check_password_hash
+from database import db
+
 
 class User(db.Model):
     __tablename__ = 'users'
@@ -29,22 +29,17 @@ class User(db.Model):
 
     def set_password(self, pwd: str) -> None:
         """Gera hash seguro com salt utilizando algoritmo PBKDF2/scrypt via Werkzeug."""
-        self.password = generate_password_hash(pwd)
+        if not pwd or not str(pwd).strip():
+            raise ValueError('Senha é obrigatória')
+        self.password = generate_password_hash(str(pwd))
 
     def check_password(self, pwd: str) -> bool:
-        """Verifica a senha contra o hash seguro com retrocompatibilidade para MD5 legado."""
+        """Verifica a senha exclusivamente contra hashes seguros PBKDF2/scrypt."""
         if not self.password or not pwd:
             return False
-        # Suporte a hashes werkzeug (scrypt, pbkdf2)
-        if self.password.startswith('scrypt:') or self.password.startswith('pbkdf2:'):
-            return check_password_hash(self.password, pwd)
-        # Compatibilidade com hashes MD5 legados do banco inicial
-        if len(self.password) == 32 and hashlib.md5(pwd.encode()).hexdigest() == self.password:
-            # Upgrade transparente para hash seguro ao validar
-            self.set_password(pwd)
-            db.session.commit()
-            return True
-        return False
+        if not (self.password.startswith('scrypt:') or self.password.startswith('pbkdf2:')):
+            return False
+        return check_password_hash(self.password, str(pwd))
 
     def is_admin(self) -> bool:
         return self.role == 'admin'

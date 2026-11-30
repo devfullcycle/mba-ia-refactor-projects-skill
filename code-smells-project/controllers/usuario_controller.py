@@ -1,5 +1,8 @@
-from flask import request, jsonify
+from flask import jsonify, request
+from middlewares.error_handler import NotFoundError, ValidationError
 from models.usuario_model import UsuarioModel
+from .validators import validar_payload_usuario
+
 
 class UsuarioController:
     @staticmethod
@@ -11,37 +14,31 @@ class UsuarioController:
     def buscar_usuario(id):
         usuario = UsuarioModel.buscar_por_id(id)
         if not usuario:
-            return jsonify({"erro": "Usuário não encontrado"}), 404
+            raise NotFoundError("Usuário não encontrado")
         return jsonify({"dados": usuario, "sucesso": True}), 200
 
     @staticmethod
     def criar_usuario():
-        dados = request.get_json()
-        if not dados:
-            return jsonify({"erro": "Dados inválidos"}), 400
-
-        nome = str(dados.get("nome", "")).strip()
-        email = str(dados.get("email", "")).strip().lower()
-        senha = str(dados.get("senha", "")).strip()
-        tipo = dados.get("tipo", "cliente")
-
-        if not nome or not email or not senha:
-            return jsonify({"erro": "Nome, email e senha são obrigatórios"}), 400
-
-        user_id = UsuarioModel.criar(nome, email, senha, tipo)
+        dados = validar_payload_usuario(request.get_json(silent=True))
+        user_id = UsuarioModel.criar(
+            dados["nome"],
+            dados["email"],
+            dados["senha"],
+            dados["tipo"]
+        )
         return jsonify({"dados": {"id": user_id}, "sucesso": True}), 201
 
     @staticmethod
     def login():
-        dados = request.get_json()
-        if not dados:
-            return jsonify({"erro": "Dados inválidos"}), 400
+        dados = request.get_json(silent=True)
+        if not isinstance(dados, dict) or not dados:
+            raise ValidationError("Dados inválidos")
 
         email = str(dados.get("email", "")).strip().lower()
         senha = str(dados.get("senha", "")).strip()
 
         if not email or not senha:
-            return jsonify({"erro": "Email e senha são obrigatórios"}), 400
+            raise ValidationError("Email e senha são obrigatórios")
 
         usuario = UsuarioModel.autenticar(email, senha)
         if usuario:

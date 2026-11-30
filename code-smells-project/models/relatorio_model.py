@@ -1,5 +1,6 @@
-from .database import get_db
 from config.settings import Config
+from .database import get_db
+
 
 class RelatorioModel:
     @classmethod
@@ -7,22 +8,30 @@ class RelatorioModel:
         db = get_db()
         cursor = db.cursor()
 
-        cursor.execute("SELECT COUNT(*) FROM pedidos")
-        total_pedidos = cursor.fetchone()[0]
+        cursor.execute(
+            """
+            SELECT
+                COUNT(*) AS total_pedidos,
+                COALESCE(SUM(total), 0.0) AS faturamento,
+                COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) AS pendentes,
+                COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) AS aprovados,
+                COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) AS cancelados
+            FROM pedidos
+            """,
+            (
+                Config.ORDER_STATUS_PENDING,
+                Config.ORDER_STATUS_APPROVED,
+                Config.ORDER_STATUS_CANCELLED,
+            )
+        )
+        row = cursor.fetchone()
 
-        cursor.execute("SELECT SUM(total) FROM pedidos")
-        faturamento = cursor.fetchone()[0] or 0.0
+        total_pedidos = row["total_pedidos"]
+        faturamento = row["faturamento"]
+        pendentes = row["pendentes"]
+        aprovados = row["aprovados"]
+        cancelados = row["cancelados"]
 
-        cursor.execute("SELECT COUNT(*) FROM pedidos WHERE status = 'pendente'")
-        pendentes = cursor.fetchone()[0]
-
-        cursor.execute("SELECT COUNT(*) FROM pedidos WHERE status = 'aprovado'")
-        aprovados = cursor.fetchone()[0]
-
-        cursor.execute("SELECT COUNT(*) FROM pedidos WHERE status = 'cancelado'")
-        cancelados = cursor.fetchone()[0]
-
-        # Cálculo do desconto baseado em faixas configuráveis (eliminando números mágicos)
         desconto = 0.0
         for threshold, rate in Config.DISCOUNT_TIERS:
             if faturamento > threshold:

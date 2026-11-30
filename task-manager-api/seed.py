@@ -1,12 +1,28 @@
 """Script para popular o banco com dados iniciais"""
+import os
+import secrets
 from datetime import datetime, timezone, timedelta
-from app import app, db
+from app import app as default_app, db
 from models.task import Task
 from models.user import User
 from models.category import Category
 
-def seed_data():
-    with app.app_context():
+
+def _resolve_seed_password(env_var: str) -> str:
+    """Lê senha de seed da variável de ambiente ou gera uma aleatória segura."""
+    return os.getenv(env_var, '').strip() or secrets.token_urlsafe(12)
+
+
+def seed_data(target_app=None):
+    """Popula o banco com dados iniciais e retorna as credenciais configuradas/geradas."""
+    active_app = target_app or default_app
+    passwords = {
+        'joao@email.com': _resolve_seed_password('SEED_ADMIN_PASSWORD'),
+        'maria@email.com': _resolve_seed_password('SEED_USER_PASSWORD'),
+        'pedro@email.com': _resolve_seed_password('SEED_MANAGER_PASSWORD'),
+    }
+
+    with active_app.app_context():
         # Limpar registros pré-existentes
         Task.query.delete()
         User.query.delete()
@@ -16,21 +32,21 @@ def seed_data():
         u1 = User()
         u1.name = 'João Silva'
         u1.email = 'joao@email.com'
-        u1.set_password('1234')
+        u1.set_password(passwords['joao@email.com'])
         u1.role = 'admin'
         db.session.add(u1)
 
         u2 = User()
         u2.name = 'Maria Santos'
         u2.email = 'maria@email.com'
-        u2.set_password('abcd')
+        u2.set_password(passwords['maria@email.com'])
         u2.role = 'user'
         db.session.add(u2)
 
         u3 = User()
         u3.name = 'Pedro Oliveira'
         u3.email = 'pedro@email.com'
-        u3.set_password('pass')
+        u3.set_password(passwords['pedro@email.com'])
         u3.role = 'manager'
         db.session.add(u3)
 
@@ -97,5 +113,11 @@ def seed_data():
         print(f"  {Category.query.count()} categorias")
         print(f"  {Task.query.count()} tasks")
 
+    return passwords
+
+
 if __name__ == '__main__':
-    seed_data()
+    seeded_passwords = seed_data()
+    print("Credenciais locais de desenvolvimento geradas/carregadas:")
+    for email, pwd in seeded_passwords.items():
+        print(f"  {email}: {pwd}")

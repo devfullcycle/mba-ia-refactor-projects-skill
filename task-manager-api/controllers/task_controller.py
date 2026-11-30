@@ -1,13 +1,25 @@
 import logging
 from datetime import datetime, timezone
+from sqlalchemy import func
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import joinedload
 from database import db
 from models.task import Task
 from models.user import User
 from models.category import Category
-from utils.helpers import parse_date
+from utils.helpers import (
+    DEFAULT_PRIORITY,
+    MAX_TITLE_LENGTH,
+    MIN_TITLE_LENGTH,
+    PRIORITY_MAX,
+    PRIORITY_MIN,
+    calculate_percentage,
+    parse_date,
+    sanitize_string,
+)
 
 logger = logging.getLogger(__name__)
+
 
 class TaskController:
 
@@ -35,30 +47,30 @@ class TaskController:
 
     @staticmethod
     def create_task(data: dict):
-        if not data:
+        if not isinstance(data, dict) or not data:
             return {'error': 'Dados inválidos'}, 400
 
-        title = data.get('title')
-        if not title:
+        raw_title = data.get('title')
+        if not raw_title:
             return {'error': 'Título é obrigatório'}, 400
 
-        title = str(title).strip()
-        if len(title) < 3:
+        title = sanitize_string(raw_title)
+        if len(title) < MIN_TITLE_LENGTH:
             return {'error': 'Título muito curto'}, 400
-        if len(title) > 200:
+        if len(title) > MAX_TITLE_LENGTH:
             return {'error': 'Título muito longo'}, 400
 
         status = data.get('status', 'pending')
         if not Task.is_valid_status(status):
             return {'error': 'Status inválido'}, 400
 
-        priority = data.get('priority', 3)
+        priority = data.get('priority', DEFAULT_PRIORITY)
         try:
             priority = int(priority)
             if not Task.is_valid_priority(priority):
-                return {'error': 'Prioridade deve ser entre 1 e 5'}, 400
+                return {'error': f'Prioridade deve ser entre {PRIORITY_MIN} e {PRIORITY_MAX}'}, 400
         except (ValueError, TypeError):
-            return {'error': 'Prioridade deve ser entre 1 e 5'}, 400
+            return {'error': f'Prioridade deve ser entre {PRIORITY_MIN} e {PRIORITY_MAX}'}, 400
 
         user_id = data.get('user_id')
         if user_id:
@@ -94,11 +106,11 @@ class TaskController:
         try:
             db.session.add(task)
             db.session.commit()
-            logger.info(f"Task criada com sucesso: ID {task.id} - '{task.title}'")
+            logger.info("Task criada com sucesso: ID %s - '%s'", task.id, task.title)
             return task.to_dict(), 201
-        except Exception as e:
+        except SQLAlchemyError as exc:
             db.session.rollback()
-            logger.error(f"Erro ao persistir task: {str(e)}", exc_info=True)
+            logger.error("Erro ao persistir task: %s", exc, exc_info=True)
             return {'error': 'Erro ao criar task'}, 500
 
     @staticmethod
@@ -107,14 +119,14 @@ class TaskController:
         if not task:
             return {'error': 'Task não encontrada'}, 404
 
-        if not data:
+        if not isinstance(data, dict) or not data:
             return {'error': 'Dados inválidos'}, 400
 
         if 'title' in data:
-            title = str(data['title']).strip()
-            if len(title) < 3:
+            title = sanitize_string(data['title'])
+            if len(title) < MIN_TITLE_LENGTH:
                 return {'error': 'Título muito curto'}, 400
-            if len(title) > 200:
+            if len(title) > MAX_TITLE_LENGTH:
                 return {'error': 'Título muito longo'}, 400
             task.title = title
 
@@ -130,10 +142,10 @@ class TaskController:
             try:
                 p = int(data['priority'])
                 if not Task.is_valid_priority(p):
-                    return {'error': 'Prioridade deve ser entre 1 e 5'}, 400
+                    return {'error': f'Prioridade deve ser entre {PRIORITY_MIN} e {PRIORITY_MAX}'}, 400
                 task.priority = p
             except (ValueError, TypeError):
-                return {'error': 'Prioridade deve ser entre 1 e 5'}, 400
+                return {'error': f'Prioridade deve ser entre {PRIORITY_MIN} e {PRIORITY_MAX}'}, 400
 
         if 'user_id' in data:
             user_id = data['user_id']
@@ -169,11 +181,11 @@ class TaskController:
 
         try:
             db.session.commit()
-            logger.info(f"Task atualizada com sucesso: ID {task.id}")
+            logger.info("Task atualizada com sucesso: ID %s", task.id)
             return task.to_dict(), 200
-        except Exception as e:
+        except SQLAlchemyError as exc:
             db.session.rollback()
-            logger.error(f"Erro ao atualizar task {task_id}: {str(e)}", exc_info=True)
+            logger.error("Erro ao atualizar task %s: %s", task_id, exc, exc_info=True)
             return {'error': 'Erro ao atualizar'}, 500
 
     @staticmethod
@@ -185,11 +197,11 @@ class TaskController:
         try:
             db.session.delete(task)
             db.session.commit()
-            logger.info(f"Task deletada com sucesso: ID {task_id}")
+            logger.info("Task deletada com sucesso: ID %s", task_id)
             return {'message': 'Task deletada com sucesso'}, 200
-        except Exception as e:
+        except SQLAlchemyError as exc:
             db.session.rollback()
-            logger.error(f"Erro ao deletar task {task_id}: {str(e)}", exc_info=True)
+            logger.error("Erro ao deletar task %s: %s", task_id, exc, exc_info=True)
             return {'error': 'Erro ao deletar'}, 500
 
     @staticmethod
@@ -211,27 +223,37 @@ class TaskController:
             try:
                 tasks_query = tasks_query.filter(Task.priority == int(priority))
             except ValueError:
-                pass
+                logger.warning("Filtro priority inválido ignorado na busca: %r", priority)
 
         if user_id:
             try:
                 tasks_query = tasks_query.filter(Task.user_id == int(user_id))
             except ValueError:
-                pass
+                logger.warning("Filtro user_id inválido ignorado na busca: %r", user_id)
 
         results = tasks_query.all()
         return [t.to_dict() for t in results], 200
 
     @staticmethod
     def get_task_stats():
-        total = Task.query.count()
-        pending = Task.query.filter_by(status='pending').count()
-        in_progress = Task.query.filter_by(status='in_progress').count()
-        done = Task.query.filter_by(status='done').count()
-        cancelled = Task.query.filter_by(status='cancelled').count()
+        """Agrega estatísticas de tarefas usando GROUP BY para reduzir queries ao banco."""
+        status_rows = (
+            db.session.query(Task.status, func.count(Task.id))
+            .group_by(Task.status)
+            .all()
+        )
+        counts = dict(status_rows)
+        total = sum(counts.values())
+        pending = counts.get('pending', 0)
+        in_progress = counts.get('in_progress', 0)
+        done = counts.get('done', 0)
+        cancelled = counts.get('cancelled', 0)
 
-        all_tasks = Task.query.all()
-        overdue_count = sum(1 for t in all_tasks if t.is_overdue())
+        open_with_due = Task.query.filter(
+            Task.due_date.isnot(None),
+            Task.status.notin_(('done', 'cancelled')),
+        ).all()
+        overdue_count = sum(1 for t in open_with_due if t.is_overdue())
 
         stats = {
             'total': total,
@@ -240,6 +262,6 @@ class TaskController:
             'done': done,
             'cancelled': cancelled,
             'overdue': overdue_count,
-            'completion_rate': round((done / total) * 100, 2) if total > 0 else 0
+            'completion_rate': calculate_percentage(done, total)
         }
         return stats, 200

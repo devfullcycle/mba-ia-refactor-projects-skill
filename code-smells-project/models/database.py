@@ -1,23 +1,29 @@
+import logging
+import secrets
 import sqlite3
-import os
-from flask import g, current_app
-from config.settings import Config
+from flask import current_app, g
 from werkzeug.security import generate_password_hash
+from config.settings import Config
+
+logger = logging.getLogger(__name__)
+
 
 def get_db():
-    """Retorna uma conexão SQLite thread-safe associada ao contexto da requisição."""
+    """Retorna uma conexão SQLite associada ao contexto da requisição atual."""
     if "db" not in g:
-        db_path = getattr(Config, "DB_PATH", "loja.db")
-        g.db = sqlite3.connect(db_path, check_same_thread=False)
+        db_path = current_app.config.get("DB_PATH", Config.DB_PATH)
+        g.db = sqlite3.connect(db_path)
         g.db.row_factory = sqlite3.Row
         g.db.execute("PRAGMA foreign_keys = ON")
     return g.db
+
 
 def close_db(e=None):
     """Fecha a conexão do banco de dados ao final da requisição."""
     db = g.pop("db", None)
     if db is not None:
         db.close()
+
 
 def check_connection():
     """Verifica a conectividade ativa com o banco de dados via consulta atômica (SELECT 1)."""
@@ -26,12 +32,29 @@ def check_connection():
         cursor = db.cursor()
         cursor.execute("SELECT 1")
         return cursor.fetchone() is not None
-    except Exception:
+    except Exception as exc:
+        logger.warning("Falha na verificação de conectividade com o banco: %s", exc)
         return False
+
+
+def reset_all_tables():
+    """Limpa todas as tabelas da loja dentro de uma transação atômica."""
+    db = get_db()
+    cursor = db.cursor()
+    try:
+        cursor.execute("DELETE FROM itens_pedido")
+        cursor.execute("DELETE FROM pedidos")
+        cursor.execute("DELETE FROM produtos")
+        cursor.execute("DELETE FROM usuarios")
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
 
 def init_db(app=None):
     """Inicializa as tabelas do schema e popula dados iniciais com integridade referencial."""
-    db_path = getattr(Config, "DB_PATH", "loja.db")
+    db_path = app.config.get("DB_PATH", Config.DB_PATH) if app is not None else Config.DB_PATH
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
@@ -101,16 +124,24 @@ def init_db(app=None):
             produtos
         )
 
+        admin_pwd = (
+            app.config.get("SEED_ADMIN_PASSWORD") if app is not None else Config.SEED_ADMIN_PASSWORD
+        ) or secrets.token_urlsafe(12)
+        default_pwd = (
+            app.config.get("SEED_DEFAULT_PASSWORD") if app is not None else Config.SEED_DEFAULT_PASSWORD
+        ) or secrets.token_urlsafe(12)
+
         usuarios = [
-            ("Admin", "admin@loja.com", generate_password_hash("admin123"), "admin"),
-            ("João Silva", "joao@email.com", generate_password_hash("123456"), "cliente"),
-            ("Maria Santos", "maria@email.com", generate_password_hash("senha123"), "cliente"),
+            ("Admin", "admin@loja.com", generate_password_hash(admin_pwd), "admin"),
+            ("João Silva", "joao@email.com", generate_password_hash(default_pwd), Config.DEFAULT_USER_ROLE),
+            ("Maria Santos", "maria@email.com", generate_password_hash(default_pwd), Config.DEFAULT_USER_ROLE),
         ]
         cursor.executemany(
             "INSERT INTO usuarios (nome, email, senha, tipo) VALUES (?, ?, ?, ?)",
             usuarios
         )
         conn.commit()
+        logger.info("Banco inicializado com dados seed (credenciais definidas via ambiente ou geradas aleatoriamente).")
 
     conn.close()
 

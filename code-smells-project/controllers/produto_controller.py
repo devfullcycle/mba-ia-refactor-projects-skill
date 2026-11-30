@@ -1,6 +1,8 @@
-from flask import request, jsonify
+from flask import jsonify, request
+from middlewares.error_handler import NotFoundError, ValidationError
 from models.produto_model import ProdutoModel
-from config.settings import Config
+from .validators import validar_payload_produto
+
 
 class ProdutoController:
     @staticmethod
@@ -12,7 +14,7 @@ class ProdutoController:
     def buscar_produto(id):
         produto = ProdutoModel.buscar_por_id(id)
         if not produto:
-            return jsonify({"erro": "Produto não encontrado", "sucesso": False}), 404
+            raise NotFoundError("Produto não encontrado")
         return jsonify({"dados": produto, "sucesso": True}), 200
 
     @staticmethod
@@ -27,8 +29,8 @@ class ProdutoController:
                 preco_min = float(preco_min)
             if preco_max is not None:
                 preco_max = float(preco_max)
-        except ValueError:
-            return jsonify({"erro": "Preço mínimo ou máximo inválido"}), 400
+        except ValueError as exc:
+            raise ValidationError("Preço mínimo ou máximo inválido") from exc
 
         resultados = ProdutoModel.buscar(
             termo=termo,
@@ -40,34 +42,14 @@ class ProdutoController:
 
     @staticmethod
     def criar_produto():
-        dados = request.get_json()
-        if not dados:
-            return jsonify({"erro": "Dados inválidos"}), 400
-
-        # Guard clauses com validações estruturadas
-        campos_obrigatorios = ["nome", "preco", "estoque"]
-        for campo in campos_obrigatorios:
-            if campo not in dados:
-                return jsonify({"erro": f"{campo.capitalize()} é obrigatório"}), 400
-
-        nome = str(dados.get("nome", "")).strip()
-        descricao = str(dados.get("descricao", "")).strip()
-        preco = dados.get("preco")
-        estoque = dados.get("estoque")
-        categoria = dados.get("categoria", "geral")
-
-        if not isinstance(preco, (int, float)) or preco < 0:
-            return jsonify({"erro": "Preço não pode ser negativo"}), 400
-        if not isinstance(estoque, int) or estoque < 0:
-            return jsonify({"erro": "Estoque não pode ser negativo"}), 400
-        if len(nome) < 2:
-            return jsonify({"erro": "Nome muito curto"}), 400
-        if len(nome) > 200:
-            return jsonify({"erro": "Nome muito longo"}), 400
-        if categoria not in Config.VALID_CATEGORIES:
-            return jsonify({"erro": f"Categoria inválida. Válidas: {Config.VALID_CATEGORIES}"}), 400
-
-        produto_id = ProdutoModel.criar(nome, descricao, float(preco), estoque, categoria)
+        dados = validar_payload_produto(request.get_json(silent=True))
+        produto_id = ProdutoModel.criar(
+            dados["nome"],
+            dados["descricao"],
+            dados["preco"],
+            dados["estoque"],
+            dados["categoria"]
+        )
         return jsonify({
             "dados": {"id": produto_id},
             "sucesso": True,
@@ -78,36 +60,24 @@ class ProdutoController:
     def atualizar_produto(id):
         produto_existente = ProdutoModel.buscar_por_id(id)
         if not produto_existente:
-            return jsonify({"erro": "Produto não encontrado"}), 404
+            raise NotFoundError("Produto não encontrado")
 
-        dados = request.get_json()
-        if not dados:
-            return jsonify({"erro": "Dados inválidos"}), 400
-
-        campos_obrigatorios = ["nome", "preco", "estoque"]
-        for campo in campos_obrigatorios:
-            if campo not in dados:
-                return jsonify({"erro": f"{campo.capitalize()} é obrigatório"}), 400
-
-        nome = str(dados.get("nome", "")).strip()
-        descricao = str(dados.get("descricao", "")).strip()
-        preco = dados.get("preco")
-        estoque = dados.get("estoque")
-        categoria = dados.get("categoria", "geral")
-
-        if not isinstance(preco, (int, float)) or preco < 0:
-            return jsonify({"erro": "Preço não pode ser negativo"}), 400
-        if not isinstance(estoque, int) or estoque < 0:
-            return jsonify({"erro": "Estoque não pode ser negativo"}), 400
-
-        ProdutoModel.atualizar(id, nome, descricao, float(preco), int(estoque), categoria)
+        dados = validar_payload_produto(request.get_json(silent=True))
+        ProdutoModel.atualizar(
+            id,
+            dados["nome"],
+            dados["descricao"],
+            dados["preco"],
+            dados["estoque"],
+            dados["categoria"]
+        )
         return jsonify({"sucesso": True, "mensagem": "Produto atualizado"}), 200
 
     @staticmethod
     def deletar_produto(id):
         produto = ProdutoModel.buscar_por_id(id)
         if not produto:
-            return jsonify({"erro": "Produto não encontrado"}), 404
+            raise NotFoundError("Produto não encontrado")
 
         ProdutoModel.deletar(id)
         return jsonify({"sucesso": True, "mensagem": "Produto deletado"}), 200

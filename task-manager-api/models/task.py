@@ -1,5 +1,7 @@
-from database import db
 from datetime import datetime, timezone
+from database import db
+from utils.helpers import DEFAULT_PRIORITY, PRIORITY_MAX, PRIORITY_MIN, VALID_STATUSES
+
 
 class Task(db.Model):
     __tablename__ = 'tasks'
@@ -8,11 +10,15 @@ class Task(db.Model):
     title = db.Column(db.String(200), nullable=False)
     description = db.Column(db.Text, nullable=True)
     status = db.Column(db.String(50), default='pending')
-    priority = db.Column(db.Integer, default=3)
+    priority = db.Column(db.Integer, default=DEFAULT_PRIORITY)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=True)
     category_id = db.Column(db.Integer, db.ForeignKey('categories.id', ondelete='SET NULL'), nullable=True)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
-    updated_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+    updated_at = db.Column(
+        db.DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )
     due_date = db.Column(db.DateTime, nullable=True)
     tags = db.Column(db.String(500), nullable=True)
 
@@ -33,18 +39,27 @@ class Task(db.Model):
 
     @staticmethod
     def is_valid_status(status: str) -> bool:
-        return status in ['pending', 'in_progress', 'done', 'cancelled']
+        return status in VALID_STATUSES
 
     @staticmethod
     def is_valid_priority(priority: int) -> bool:
-        return isinstance(priority, int) and 1 <= priority <= 5
+        return isinstance(priority, int) and not isinstance(priority, bool) and PRIORITY_MIN <= priority <= PRIORITY_MAX
+
+    def _current_reference_time(self) -> datetime:
+        now = datetime.now(timezone.utc)
+        if self.due_date and self.due_date.tzinfo is None:
+            return now.replace(tzinfo=None)
+        return now
 
     def is_overdue(self) -> bool:
         """Determina se a tarefa está vencida utilizando Guard Clauses lineares."""
         if not self.due_date:
             return False
-        now = datetime.now(timezone.utc)
-        due = self.due_date
-        if due.tzinfo is None:
-            now = now.replace(tzinfo=None)
-        return due < now and self.status not in ('done', 'cancelled')
+        now = self._current_reference_time()
+        return bool(self.due_date < now and self.status not in ('done', 'cancelled'))
+
+    def days_overdue(self) -> int:
+        """Calcula a quantidade de dias em atraso para tarefas vencidas."""
+        if not self.is_overdue():
+            return 0
+        return (self._current_reference_time() - self.due_date).days

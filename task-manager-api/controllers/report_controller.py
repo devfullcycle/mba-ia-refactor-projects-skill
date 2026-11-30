@@ -1,69 +1,85 @@
-import logging
 from datetime import datetime, timezone, timedelta
+from sqlalchemy import case, func
 from sqlalchemy.orm import joinedload
 from database import db
 from models.task import Task
 from models.user import User
 from models.category import Category
+from utils.helpers import calculate_percentage
 
-logger = logging.getLogger(__name__)
 
 class ReportController:
 
     @staticmethod
     def get_summary_report():
+        """Gera relatório consolidado utilizando consultas agrupadas (GROUP BY) e JOINs sem N+1."""
         now = datetime.now(timezone.utc)
         now_naive = now.replace(tzinfo=None)
 
-        total_tasks = Task.query.count()
-        total_users = User.query.count()
-        total_categories = Category.query.count()
+        status_counts = dict(
+            db.session.query(Task.status, func.count(Task.id))
+            .group_by(Task.status)
+            .all()
+        )
+        priority_counts = dict(
+            db.session.query(Task.priority, func.count(Task.id))
+            .group_by(Task.priority)
+            .all()
+        )
 
-        pending = Task.query.filter_by(status='pending').count()
-        in_progress = Task.query.filter_by(status='in_progress').count()
-        done = Task.query.filter_by(status='done').count()
-        cancelled = Task.query.filter_by(status='cancelled').count()
+        total_tasks = sum(status_counts.values())
+        total_users = db.session.query(func.count(User.id)).scalar() or 0
+        total_categories = db.session.query(func.count(Category.id)).scalar() or 0
 
-        p1 = Task.query.filter_by(priority=1).count()
-        p2 = Task.query.filter_by(priority=2).count()
-        p3 = Task.query.filter_by(priority=3).count()
-        p4 = Task.query.filter_by(priority=4).count()
-        p5 = Task.query.filter_by(priority=5).count()
-
-        all_tasks = Task.query.all()
-        overdue_list = []
-        for t in all_tasks:
-            if t.is_overdue():
-                due = t.due_date
-                ref_now = now if due.tzinfo else now_naive
-                days_overdue = (ref_now - due).days
-                overdue_list.append({
-                    'id': t.id,
-                    'title': t.title,
-                    'due_date': str(t.due_date),
-                    'days_overdue': days_overdue
-                })
+        open_with_due = Task.query.filter(
+            Task.due_date.isnot(None),
+            Task.status.notin_(('done', 'cancelled')),
+        ).all()
+        overdue_list = [
+            {
+                'id': t.id,
+                'title': t.title,
+                'due_date': str(t.due_date),
+                'days_overdue': t.days_overdue(),
+            }
+            for t in open_with_due
+            if t.is_overdue()
+        ]
 
         seven_days_ago = now_naive - timedelta(days=7)
-        recent_tasks = Task.query.filter(Task.created_at >= seven_days_ago).count()
-        recent_done = Task.query.filter(
-            Task.status == 'done',
-            Task.updated_at >= seven_days_ago
-        ).count()
+        recent_tasks = db.session.query(func.count(Task.id)).filter(Task.created_at >= seven_days_ago).scalar() or 0
+        recent_done = (
+            db.session.query(func.count(Task.id))
+            .filter(Task.status == 'done', Task.updated_at >= seven_days_ago)
+            .scalar()
+            or 0
+        )
 
-        # Otimização com joinedload para eliminar queries N+1 por usuário
-        users = User.query.options(joinedload(User.tasks)).all()
-        user_stats = []
-        for u in users:
-            total = len(u.tasks)
-            completed = sum(1 for t in u.tasks if t.status == 'done')
-            user_stats.append({
-                'user_id': u.id,
-                'user_name': u.name,
-                'total_tasks': total,
-                'completed_tasks': completed,
-                'completion_rate': round((completed / total) * 100, 2) if total > 0 else 0
-            })
+        # Consulta agregada única com OUTER JOIN + GROUP BY (zero N+1 por usuário)
+        user_rows = (
+            db.session.query(
+                User.id,
+                User.name,
+                func.count(Task.id).label('total_tasks'),
+                func.coalesce(
+                    func.sum(case((Task.status == 'done', 1), else_=0)),
+                    0,
+                ).label('completed_tasks'),
+            )
+            .outerjoin(Task, Task.user_id == User.id)
+            .group_by(User.id, User.name)
+            .all()
+        )
+        user_stats = [
+            {
+                'user_id': row.id,
+                'user_name': row.name,
+                'total_tasks': row.total_tasks,
+                'completed_tasks': int(row.completed_tasks or 0),
+                'completion_rate': calculate_percentage(int(row.completed_tasks or 0), row.total_tasks),
+            }
+            for row in user_rows
+        ]
 
         report = {
             'generated_at': str(now),
@@ -73,17 +89,17 @@ class ReportController:
                 'total_categories': total_categories,
             },
             'tasks_by_status': {
-                'pending': pending,
-                'in_progress': in_progress,
-                'done': done,
-                'cancelled': cancelled,
+                'pending': status_counts.get('pending', 0),
+                'in_progress': status_counts.get('in_progress', 0),
+                'done': status_counts.get('done', 0),
+                'cancelled': status_counts.get('cancelled', 0),
             },
             'tasks_by_priority': {
-                'critical': p1,
-                'high': p2,
-                'medium': p3,
-                'low': p4,
-                'minimal': p5,
+                'critical': priority_counts.get(1, 0),
+                'high': priority_counts.get(2, 0),
+                'medium': priority_counts.get(3, 0),
+                'low': priority_counts.get(4, 0),
+                'minimal': priority_counts.get(5, 0),
             },
             'overdue': {
                 'count': len(overdue_list),
@@ -127,7 +143,7 @@ class ReportController:
                 'cancelled': cancelled,
                 'overdue': overdue,
                 'high_priority': high_priority,
-                'completion_rate': round((done / total) * 100, 2) if total > 0 else 0
+                'completion_rate': calculate_percentage(done, total)
             }
         }
         return report, 200

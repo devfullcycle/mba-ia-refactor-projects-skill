@@ -12,6 +12,14 @@ app.use(express.json());
 // Registro de rotas desacopladas
 app.use('/api', apiRoutes);
 
+// Fallback 404 padronizado em JSON
+app.use((req, res) => {
+    res.status(404).json({
+        error: 'Not Found',
+        message: `Rota não encontrada: ${req.method} ${req.originalUrl}`
+    });
+});
+
 // Middleware centralizado de tratamento de erros
 app.use(errorHandler);
 
@@ -23,7 +31,7 @@ async function startServer() {
         });
         return { app, server };
     } catch (error) {
-        console.error("Falha fatal na inicialização do servidor:", error);
+        console.error('Falha fatal na inicialização do servidor:', error);
         process.exit(1);
     }
 }

@@ -1,0 +1,30 @@
+from flask import Blueprint, request, jsonify
+from controllers.category_controller import CategoryController
+
+category_bp = Blueprint('categories', __name__)
+
+
+@category_bp.route('/categories', methods=['GET'])
+def get_categories():
+    response, status_code = CategoryController.get_all_categories()
+    return jsonify(response), status_code
+
+
+@category_bp.route('/categories', methods=['POST'])
+def create_category():
+    data = request.get_json(silent=True)
+    response, status_code = CategoryController.create_category(data)
+    return jsonify(response), status_code
+
+
+@category_bp.route('/categories/<int:cat_id>', methods=['PUT'])
+def update_category(cat_id):
+    data = request.get_json(silent=True)
+    response, status_code = CategoryController.update_category(cat_id, data)
+    return jsonify(response), status_code
+
+
+@category_bp.route('/categories/<int:cat_id>', methods=['DELETE'])
+def delete_category(cat_id):
+    response, status_code = CategoryController.delete_category(cat_id)
+    return jsonify(response), status_code

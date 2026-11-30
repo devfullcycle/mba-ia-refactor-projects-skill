@@ -1,20 +1,25 @@
 const db = require('./database');
+const EnrollmentModel = require('./enrollmentModel');
 
 class PaymentModel {
-    static async createEnrollment(userId, courseId) {
+    static async createPayment(enrollmentId, amount, status) {
         const result = await db.run(
-            "INSERT INTO enrollments (user_id, course_id) VALUES (?, ?)",
-            [userId, courseId]
+            'INSERT INTO payments (enrollment_id, amount, status) VALUES (?, ?, ?)',
+            [enrollmentId, amount, status]
         );
         return result.lastID;
     }
 
-    static async createPayment(enrollmentId, amount, status) {
+    static async deleteByEnrollmentIds(enrollmentIds) {
+        if (!Array.isArray(enrollmentIds) || enrollmentIds.length === 0) {
+            return 0;
+        }
+        const placeholders = enrollmentIds.map(() => '?').join(',');
         const result = await db.run(
-            "INSERT INTO payments (enrollment_id, amount, status) VALUES (?, ?, ?)",
-            [enrollmentId, amount, status]
+            `DELETE FROM payments WHERE enrollment_id IN (${placeholders})`,
+            enrollmentIds
         );
-        return result.lastID;
+        return result.changes;
     }
 
     static async createAuditLog(action) {
@@ -26,13 +31,25 @@ class PaymentModel {
     }
 
     /**
+     * Registra matrícula, pagamento e log de auditoria em uma transação atômica.
+     */
+    static async recordCheckoutTransaction(userId, courseId, amount, status) {
+        return db.transaction(async () => {
+            const enrollmentId = await EnrollmentModel.create(userId, courseId);
+            await PaymentModel.createPayment(enrollmentId, amount, status);
+            await PaymentModel.createAuditLog(`Checkout curso ${courseId} por ${userId}`);
+            return enrollmentId;
+        });
+    }
+
+    /**
      * Gera relatório financeiro consolidado eliminando completamente o anti-pattern N+1.
      * Executa 1 única consulta via LEFT JOIN em vez de loops de queries aninhadas.
      * @returns {Promise<Array<{course: string, revenue: number, students: Array<{student: string, paid: number}>}>>}
      */
     static async getFinancialReport() {
         const query = `
-            SELECT 
+            SELECT
                 c.id AS course_id,
                 c.title AS course_title,
                 e.id AS enrollment_id,

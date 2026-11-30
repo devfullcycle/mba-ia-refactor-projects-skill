@@ -33,8 +33,9 @@ Este catálogo orienta a **Fase 2 (Auditoria Arquitetural)** da skill `refactor-
 - **Sinais de Detecção**:
   - Chaves de API de produção, senhas de banco ou segredos de gateway declarados no código-fonte (ex.: `dbPass = "senha_super_secreta_prod_123"`, `paymentGatewayKey = "pk_live_1234567890abcdef"`).
   - Logs que imprimem números de cartão de crédito, senhas ou tokens completos em console/arquivos (ex.: `console.log("Processando cartão " + cc)`).
-- **Impacto**: Comprometimento direto da infraestrutura de produção, violação de normas como PCI-DSS e LGPD/GDPR, risco de fraudes financeiras.
-- **Remediação**: Extrair todas as credenciais sensíveis para variáveis de ambiente (`os.getenv`, `process.env`) carregadas via módulo de configuração (`config/settings`). Mascarar dados de pagamento e dados sensíveis antes de qualquer logging.
+  - Endpoints administrativos destrutivos (reset/drop/truncate/seed de banco, ex.: `POST /admin/reset-db`) acessíveis sem autenticação ou sem feature flag desabilitada por padrão.
+- **Impacto**: Comprometimento direto da infraestrutura de produção, violação de normas como PCI-DSS e LGPD/GDPR, risco de fraudes financeiras e de perda total de dados por chamadas anônimas a rotas administrativas.
+- **Remediação**: Extrair todas as credenciais sensíveis para variáveis de ambiente (`os.getenv`, `process.env`) carregadas via módulo de configuração (`config/settings`). Mascarar dados de pagamento e dados sensíveis antes de qualquer logging. Eliminar endpoints administrativos destrutivos ou protegê-los com guarda real (token de ambiente sem default + flag desabilitada por padrão — ver Padrão 12 do playbook).
 
 ---
 
@@ -64,8 +65,9 @@ Este catálogo orienta a **Fase 2 (Auditoria Arquitetural)** da skill `refactor-
   - Algoritmos caseiros de criptografia (ex.: função `badCrypto()` que faz loop com base64 e substring).
   - Métodos de serialização de entidades (ex.: `to_dict()`) que incluem o campo `'password'` no payload retornado para a API pública.
   - Senhas armazenadas em texto puro no banco.
-- **Impacto**: Vazamento de credenciais de usuários em requisições de consulta ou quebra trivial de hashes em vazamentos de dados por ataques de rainbow table.
-- **Remediação**: Utilizar algoritmos modernos e com salt (como `bcrypt`, `pbkdf2` ou `argon2`). Nunca incluir o campo de senha no retorno do método `to_dict()` ou de serialização de usuário.
+  - Fallbacks de senha trivial/padrão quando o campo não é enviado (ex.: `password || "123456"`, `senha or "123"`) ou seeds com senhas literais triviais.
+- **Impacto**: Vazamento de credenciais de usuários em requisições de consulta, quebra trivial de hashes em vazamentos de dados por ataques de rainbow table e contas acessíveis por qualquer pessoa que conheça a senha padrão.
+- **Remediação**: Utilizar algoritmos modernos e com salt (como `bcrypt`, `pbkdf2` ou `argon2`). Nunca incluir o campo de senha no retorno do método `to_dict()` ou de serialização de usuário. Tornar a senha obrigatória na fronteira da API e eliminar todo fallback de senha padrão (ver Padrão 13 do playbook).
 
 ---
 
