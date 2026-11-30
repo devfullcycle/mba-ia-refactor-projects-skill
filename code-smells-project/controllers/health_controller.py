@@ -1,6 +1,10 @@
 from flask import jsonify
-from models.database import check_connection
 from config.settings import Config
+from models.database import check_connection
+from models.pedido_model import PedidoModel
+from models.produto_model import ProdutoModel
+from models.usuario_model import UsuarioModel
+
 
 class HealthController:
     @staticmethod
@@ -10,23 +14,32 @@ class HealthController:
 
         return jsonify({
             "status": "ok" if db_ok else "degraded",
-            "database": "connected" if db_ok else "unreachable",
-            "versao": "1.0.0",
-            "ambiente": "development" if Config.DEBUG else "production",
-            "debug": Config.DEBUG
+            "database": "connected" if db_ok else "unreachable"
         }), status_code
+
+    @staticmethod
+    def metrics():
+        return jsonify({
+            "dados": {
+                "produtos": ProdutoModel.contar(),
+                "usuarios": UsuarioModel.contar(),
+                "pedidos": PedidoModel.contar()
+            },
+            "sucesso": True
+        }), 200
 
     @staticmethod
     def index():
         return jsonify({
             "mensagem": "Bem-vindo à API da Loja",
-            "versao": "1.0.0",
+            "versao": Config.APP_VERSION,
             "endpoints": {
                 "produtos": "/produtos",
                 "usuarios": "/usuarios",
                 "pedidos": "/pedidos",
                 "login": "/login",
                 "relatorios": "/relatorios/vendas",
-                "health": "/health"
+                "health": "/health",
+                "metrics": "/metrics"
             }
         }), 200

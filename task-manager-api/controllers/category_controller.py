@@ -1,10 +1,13 @@
 import logging
 from sqlalchemy import func
+from sqlalchemy.exc import SQLAlchemyError
 from database import db
 from models.category import Category
 from models.task import Task
+from utils.helpers import DEFAULT_COLOR, is_valid_color, sanitize_string
 
 logger = logging.getLogger(__name__)
+
 
 class CategoryController:
 
@@ -26,26 +29,30 @@ class CategoryController:
 
     @staticmethod
     def create_category(data: dict):
-        if not data:
+        if not isinstance(data, dict) or not data:
             return {'error': 'Dados inválidos'}, 400
 
-        name = data.get('name')
+        name = sanitize_string(data.get('name'))
         if not name:
             return {'error': 'Nome é obrigatório'}, 400
 
+        color = data.get('color', DEFAULT_COLOR)
+        if color and not is_valid_color(color):
+            return {'error': 'Cor inválida. Use formato hexadecimal #RRGGBB'}, 400
+
         category = Category()
-        category.name = str(name).strip()
+        category.name = name
         category.description = data.get('description', '')
-        category.color = data.get('color', '#000000')
+        category.color = color or DEFAULT_COLOR
 
         try:
             db.session.add(category)
             db.session.commit()
-            logger.info(f"Categoria criada: ID {category.id} - '{category.name}'")
+            logger.info("Categoria criada: ID %s - '%s'", category.id, category.name)
             return category.to_dict(), 201
-        except Exception as e:
+        except SQLAlchemyError as exc:
             db.session.rollback()
-            logger.error(f"Erro ao criar categoria: {str(e)}", exc_info=True)
+            logger.error("Erro ao criar categoria: %s", exc, exc_info=True)
             return {'error': 'Erro ao criar categoria'}, 500
 
     @staticmethod
@@ -54,23 +61,28 @@ class CategoryController:
         if not cat:
             return {'error': 'Categoria não encontrada'}, 404
 
-        if not data:
+        if not isinstance(data, dict) or not data:
             return {'error': 'Dados inválidos'}, 400
 
         if 'name' in data:
-            cat.name = str(data['name']).strip()
+            name = sanitize_string(data['name'])
+            if name:
+                cat.name = name
         if 'description' in data:
             cat.description = data['description']
         if 'color' in data:
-            cat.color = data['color']
+            color = data['color']
+            if color and not is_valid_color(color):
+                return {'error': 'Cor inválida. Use formato hexadecimal #RRGGBB'}, 400
+            cat.color = color or DEFAULT_COLOR
 
         try:
             db.session.commit()
-            logger.info(f"Categoria atualizada: ID {cat_id}")
+            logger.info("Categoria atualizada: ID %s", cat_id)
             return cat.to_dict(), 200
-        except Exception as e:
+        except SQLAlchemyError as exc:
             db.session.rollback()
-            logger.error(f"Erro ao atualizar categoria {cat_id}: {str(e)}", exc_info=True)
+            logger.error("Erro ao atualizar categoria %s: %s", cat_id, exc, exc_info=True)
             return {'error': 'Erro ao atualizar'}, 500
 
     @staticmethod
@@ -83,15 +95,15 @@ class CategoryController:
             # Validação e desvinculação prévia dos registros dependentes (tasks)
             dependent_tasks = Task.query.filter_by(category_id=cat_id).all()
             if dependent_tasks:
-                logger.info(f"Desvinculando {len(dependent_tasks)} tarefa(s) da categoria ID {cat_id}")
+                logger.info("Desvinculando %s tarefa(s) da categoria ID %s", len(dependent_tasks), cat_id)
                 for task in dependent_tasks:
                     task.category_id = None
 
             db.session.delete(cat)
             db.session.commit()
-            logger.info(f"Categoria deletada: ID {cat_id}")
+            logger.info("Categoria deletada: ID %s", cat_id)
             return {'message': 'Categoria deletada'}, 200
-        except Exception as e:
+        except SQLAlchemyError as exc:
             db.session.rollback()
-            logger.error(f"Erro ao deletar categoria {cat_id}: {str(e)}", exc_info=True)
+            logger.error("Erro ao deletar categoria %s: %s", cat_id, exc, exc_info=True)
             return {'error': 'Erro ao deletar'}, 500

@@ -91,6 +91,9 @@ Para assegurar independência de tecnologia:
 ### Desafios e Soluções
 - **Prevenção de alterações precipitadas**: A IA tendia a refatorar arquivos antes de auditar completamente. Resolvi instituindo um **portão de parada obrigatório (human-in-the-loop)** no final da Fase 2, exigindo confirmação explícita (`[y/n]`) após a geração do relatório.
 - **Projetos com maturidades diferentes**: O Projeto 1 não tinha pastas, enquanto o Projeto 3 já possuía uma divisão preliminar. Modelei a Fase 1 para diagnosticar o estado da arquitetura atual antes de sugerir a nova árvore de diretórios, preservando e evoluindo a estrutura existente sem criar conflitos.
+- **Cobertura integral da Recommendation e re-auditoria contra falsos positivos**: Em uma revisão crítica inicial, identificou-se que a Fase 3 aplicava o padrão principal de um finding mas omitia cláusulas secundárias da `Recommendation` (como manter `/admin/reset-db` aberto no `SEC-002` e `password || "123456"` no `SEC-003`), e a re-auditoria marcava `RESOLVIDO` sem tentar reproduzir o `Impact`. Para eliminar essa lacuna, o playbook (`references/refactoring_playbook.md`), `SKILL.md` e `references/report_template.md` passaram a exigir:
+  1. **Regra 0 — Ledger de Recommendations**: decomposição obrigatória de cada `Recommendation` em ações atômicas verificáveis antes de editar código, incluindo os novos **Padrão 12** (guarda real com token de ambiente sem default + flag desabilitada por padrão para endpoints administrativos destrutivos) e **Padrão 13** (eliminação de fallbacks de senhas triviais e validação obrigatória na fronteira).
+  2. **Protocolo de Re-auditoria por Impact**: verificação obrigatória de cada linha do Ledger no código final (`arquivo:linha`), varredura estática com contagem de ocorrências e **reprodução dinâmica do `Impact`** via requisições HTTP antes de permitir o status `RESOLVIDO`.
 
 ---
 
@@ -148,10 +151,10 @@ Os relatórios detalhados encontram-se salvos em:
 - [x] Aplicações iniciam sem erros e endpoints originais respondem com sucesso
 
 ### Evidências de Execução Pós-Refatoração
-Após a refatoração, as aplicações foram executadas e validadas:
-- **`code-smells-project`**: Inicialização limpa via Flask na porta 5000; endpoints `/produtos`, `/usuarios`, `/pedidos` e `/health` respondendo 200 OK com payload sanitizado e verificação atômica de conectividade com o banco (`SELECT 1`), eliminando contagens pesadas desnecessárias nas tabelas; endpoint `/admin/query` desativado com segurança.
-- **`ecommerce-api-legacy`**: Inicialização via Node.js na porta 3000; rotas de checkout, listagem de cursos e relatório financeiro funcionando sem vazamento de cartão ou credenciais.
-- **`task-manager-api`**: Inicialização via Flask; rotas `/tasks`, `/users` e `/reports` operando através dos novos controllers com integridade referencial preservada, desvinculação segura de tarefas ao remover categorias (`SET NULL`) e zero regressão.
+Após a refatoração e a re-execução completa com verificação de `Impact`, as aplicações foram executadas e validadas:
+- **`code-smells-project`**: Inicialização limpa via Flask; endpoints `/produtos`, `/usuarios`, `/pedidos`, `/metrics` e `/health` respondendo 200 OK com payload sanitizado (`{"status": "ok", "database": "connected"}` via `SELECT 1`); `/admin/query` bloqueado (`403`); **`POST /admin/reset-db` protegido por `require_admin_token` (`X-Admin-Token` via `ADMIN_TOKEN` sem default, retornando `401`) e desabilitado por padrão via `ENABLE_ADMIN_RESET=false` (`404`)**, preservando integralmente as 4 tabelas sob requisições não autorizadas; facades mortas na raiz removidas.
+- **`ecommerce-api-legacy`**: Inicialização via Node.js; rotas de checkout, relatório financeiro e exclusão transacional de usuários operando com respostas JSON padronizadas e sem vazamento de cartão ou `paymentGatewayKey` nos logs; **`POST /api/checkout` exige `password` (mínimo 8 caracteres, HTTP `400` sem criar usuário quando ausente/curta), eliminando definitivamente o fallback `password || "123456"`** e o alias legado `badCrypto` (`src/utils.js` e `src/AppManager.js` removidos).
+- **`task-manager-api`**: Inicialização via Flask e suíte de 12 testes unitários passando sem `DeprecationWarning`; rotas `/tasks`, `/users`, `/categories` e `/reports` operando através dos controllers com `PRAGMA foreign_keys=ON` nativo no SQLite (`ON DELETE CASCADE` em usuários e `ON DELETE SET NULL` + desvinculação prévia em categorias), rejeição de hashes MD5 legados e re-auditoria completa registrada em `reports/audit-project-3.md`.
 
 ### Comportamento em Stacks Diferentes
 A skill demonstrou adaptabilidade robusta: reconheceu naturalmente as convenções idiomáticas do Python (Blueprints, SQLAlchemy, decoradores) e do ecossistema Node.js (CommonJS/ES Modules, Express Routers, middlewares de erro `(err, req, res, next)`), aplicando as mesmas diretrizes arquiteturais sem contaminação sintática.

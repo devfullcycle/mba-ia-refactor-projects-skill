@@ -5,6 +5,7 @@ from config.settings import Config
 
 logger = logging.getLogger(__name__)
 
+
 class NotificationService:
     def __init__(self, host=None, port=None, user=None, password=None):
         self.notifications = []
@@ -25,10 +26,10 @@ class NotificationService:
             message = f"Subject: {subject}\n\n{body}"
             server.sendmail(self.email_user, to, message)
             server.quit()
-            logger.info(f"Email enviado com sucesso para {to}")
+            logger.info("Email enviado com sucesso para %s", to)
             return True
-        except Exception as e:
-            logger.error(f"Erro ao enviar email para {to}: {str(e)}", exc_info=True)
+        except (smtplib.SMTPException, OSError) as exc:
+            logger.error("Erro ao enviar email para %s: %s", to, exc, exc_info=True)
             return False
 
     def notify_task_assigned(self, user, task):

@@ -1,13 +1,15 @@
-from .produto_controller import ProdutoController
-from .usuario_controller import UsuarioController
-from .pedido_controller import PedidoController
-from .relatorio_controller import RelatorioController
 from .health_controller import HealthController
+from .pedido_controller import PedidoController
+from .produto_controller import ProdutoController
+from .relatorio_controller import RelatorioController
+from .system_controller import SystemController
+from .usuario_controller import UsuarioController
 
 __all__ = [
-    "ProdutoController",
-    "UsuarioController",
+    "HealthController",
     "PedidoController",
+    "ProdutoController",
     "RelatorioController",
-    "HealthController"
+    "SystemController",
+    "UsuarioController"
 ]

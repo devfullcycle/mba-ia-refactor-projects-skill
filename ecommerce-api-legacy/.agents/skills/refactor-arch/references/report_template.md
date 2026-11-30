@@ -56,3 +56,62 @@ Phase 2 complete. Proceed with refactoring (Phase 3)? [y/n]
    - A skill **NUNCA** deve iniciar a Fase 3 automaticamente. Ela deve imprimir a pergunta final:
      `Phase 2 complete. Proceed with refactoring (Phase 3)? [y/n]`
      e aguardar a resposta explícita do usuário antes de criar ou modificar qualquer arquivo.
+
+5. **Impact e Recommendation verificáveis**:
+   - `Impact` descreve um cenário concreto e reproduzível (ator, caminho, consequência).
+   - `Recommendation` cobre **todos** os sub-problemas citados na `Description`, uma ação por cláusula.
+
+---
+
+## Formato da Re-auditoria (anexada ao final da Fase 3)
+
+Ao final da Fase 3 a skill acrescenta (ou substitui, em re-execuções) a seção abaixo no mesmo arquivo `reports/audit-project-<ID>.md`. A seção da auditoria inicial **nunca** é apagada.
+
+```markdown
+# Re-Auditoria Pós-Refatoração
+
+================================
+ARCHITECTURE AUDIT REPORT (POST-REFACTOR)
+================================
+Project: <nome-do-projeto>
+Stack:   <Linguagem> + <Framework> (MVC Architecture)
+Files:   <X> analyzed | ~<Y> lines of code
+
+## Summary
+RESOLVIDO: <n> | PARCIAL: <n> | NÃO RESOLVIDO: <n>
+Remaining: CRITICAL: <C> | HIGH: <H> | MEDIUM: <M> | LOW: <L>
+
+## Findings Status & Verification
+
+### <n>. [<SEVERITY>] <Nome do Anti-Pattern> (<ID>)
+Status: RESOLVIDO | PARCIAL | NÃO RESOLVIDO
+
+Ledger da Recommendation:
+| Ação | Recommendation (trecho) | Implementação escolhida | Evidência no código atual | OK |
+|---|---|---|---|:---:|
+| <ID>.a | "<trecho literal da Recommendation>" | <o que foi feito / opção escolhida> | `arquivo:linha` | ✔/✘ |
+| <ID>.b | ... | ... | ... | ✔/✘ |
+
+Verificação do Impact:
+- Impact original: "<cenário do relatório inicial>"
+- Varredura estática: `<comando de busca>` → <N> ocorrências (<onde>)
+- Reprodução dinâmica: `<requisição/cenário executado>` → <status HTTP / estado observado>
+- Conclusão: Impact <não reproduzível | ainda reproduzível porque ...>
+
+[... repetir para todos os findings, na mesma ordem do relatório inicial ...]
+
+## Validação de Regressão
+- Boot: <comando> → <resultado>
+- Endpoints principais: <lista de chamadas e status>
+- Testes automatizados (se houver): <comando> → <resultado>
+
+================================
+Total: <N> remaining findings
+================================
+```
+
+### Regras da Re-auditoria
+- `Status: RESOLVIDO` exige **todas** as linhas do Ledger com `✔` **e** Impact não reproduzível.
+- A coluna *Evidência* aponta para o código **atual**, com `arquivo:linha` conferido após reabrir o arquivo.
+- Docstrings, comentários e mensagens de retorno não são evidência de correção.
+- `Total: 0 remaining findings` só pode ser emitido se nenhum finding estiver `PARCIAL` ou `NÃO RESOLVIDO`.

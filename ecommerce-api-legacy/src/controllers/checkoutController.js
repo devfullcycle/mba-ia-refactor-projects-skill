@@ -1,57 +1,79 @@
 const UserModel = require('../models/userModel');
 const CourseModel = require('../models/courseModel');
 const PaymentModel = require('../models/paymentModel');
-const config = require('../config/config');
-const { maskCardNumber } = require('../utils/security');
+const { PaymentGatewayService, PAYMENT_STATUS } = require('../services/paymentGatewayService');
+const { MIN_PASSWORD_LENGTH } = require('../utils/security');
 
 class CheckoutController {
     static async processCheckout(req, res, next) {
         try {
-            const username = req.body.usr || req.body.username;
-            const email = req.body.eml || req.body.email;
-            const password = req.body.pwd || req.body.password;
-            const courseId = req.body.c_id || req.body.courseId;
-            const cardNumber = req.body.card || req.body.cardNumber;
+            const body = req.body || {};
+            const username = body.username ?? body.usr;
+            const email = body.email ?? body.eml;
+            const password = body.password ?? body.pwd;
+            const courseId = body.courseId ?? body.c_id;
+            const cardNumber = body.cardNumber ?? body.card;
 
-            // Validação de campos obrigatórios
-            if (!username || !email || !courseId || !cardNumber) {
-                return res.status(400).send("Bad Request");
+            // Validação obrigatória na fronteira (sem fallback de senha padrão)
+            if (!username || !email || !password || !courseId || !cardNumber) {
+                return res.status(400).json({
+                    error: 'Bad Request',
+                    message: 'Campos obrigatórios: username, email, password, courseId, cardNumber'
+                });
+            }
+
+            if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
+                return res.status(400).json({
+                    error: 'Bad Request',
+                    message: `A senha deve ter no mínimo ${MIN_PASSWORD_LENGTH} caracteres`
+                });
+            }
+
+            if (typeof cardNumber !== 'string' || cardNumber.replace(/\s+/g, '').length < 4) {
+                return res.status(400).json({
+                    error: 'Bad Request',
+                    message: 'Número de cartão inválido'
+                });
             }
 
             // Busca curso ativo
             const course = await CourseModel.findActiveById(courseId);
             if (!course) {
-                return res.status(404).send("Curso não encontrado");
+                return res.status(404).json({
+                    error: 'Not Found',
+                    message: 'Curso não encontrado'
+                });
             }
 
-            // Localiza ou cria usuário
+            // Processa pagamento no serviço dedicado (com mascaramento PCI-DSS)
+            const paymentResult = PaymentGatewayService.processPayment(cardNumber);
+            if (paymentResult.status === PAYMENT_STATUS.DENIED) {
+                return res.status(400).json({
+                    error: 'Payment Denied',
+                    message: 'Pagamento recusado'
+                });
+            }
+
+            // Localiza ou cria usuário (com senha validada e sem fallback hardcoded)
             let user = await UserModel.findByEmail(email);
             if (!user) {
                 user = await UserModel.create({
                     name: username,
-                    email: email,
-                    password: password || "123456"
+                    email,
+                    password
                 });
             }
 
-            // Simulação de gateway de pagamento com mascaramento de dados (PCI-DSS)
-            const maskedCard = maskCardNumber(cardNumber);
-            console.log(`Processando cartão ${maskedCard} na chave ${config.paymentGatewayKey}`);
-
-            const paymentStatus = cardNumber.startsWith("4") ? "PAID" : "DENIED";
-            if (paymentStatus === "DENIED") {
-                return res.status(400).send("Pagamento recusado");
-            }
-
-            // Cria matrícula e pagamento de forma sequencial e segura
-            const enrollmentId = await PaymentModel.createEnrollment(user.id, course.id);
-            await PaymentModel.createPayment(enrollmentId, course.price, paymentStatus);
-
-            // Registro de auditoria
-            await PaymentModel.createAuditLog(`Checkout curso ${course.id} por ${user.id}`);
+            // Registra matrícula, pagamento e auditoria em transação atômica
+            const enrollmentId = await PaymentModel.recordCheckoutTransaction(
+                user.id,
+                course.id,
+                course.price,
+                paymentResult.status
+            );
 
             return res.status(200).json({
-                msg: "Sucesso",
+                msg: 'Sucesso',
                 enrollment_id: enrollmentId
             });
         } catch (error) {

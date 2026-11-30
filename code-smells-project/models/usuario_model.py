@@ -1,21 +1,22 @@
+import sqlite3
+from werkzeug.security import check_password_hash, generate_password_hash
+from config.settings import Config
+from middlewares.error_handler import ConflictError, ValidationError
 from .database import get_db
-from werkzeug.security import generate_password_hash, check_password_hash
+
 
 class UsuarioModel:
     @staticmethod
-    def _format_row(row, include_sensitive=False):
+    def _format_row(row):
         if not row:
             return None
-        data = {
+        return {
             "id": row["id"],
             "nome": row["nome"],
             "email": row["email"],
             "tipo": row["tipo"],
             "criado_em": row["criado_em"]
         }
-        if include_sensitive:
-            data["senha"] = row["senha"]
-        return data
 
     @classmethod
     def listar_todos(cls):
@@ -34,47 +35,45 @@ class UsuarioModel:
         return cls._format_row(row)
 
     @classmethod
-    def criar(cls, nome, email, senha, tipo="cliente"):
+    def criar(cls, nome, email, senha, tipo=Config.DEFAULT_USER_ROLE):
+        if not senha:
+            raise ValidationError("Senha é obrigatória")
+
         db = get_db()
         cursor = db.cursor()
         senha_hash = generate_password_hash(senha)
-        cursor.execute(
-            "INSERT INTO usuarios (nome, email, senha, tipo) VALUES (?, ?, ?, ?)",
-            (nome, email, senha_hash, tipo)
-        )
-        db.commit()
-        return cursor.lastrowid
+        try:
+            cursor.execute(
+                "INSERT INTO usuarios (nome, email, senha, tipo) VALUES (?, ?, ?, ?)",
+                (nome, email, senha_hash, tipo)
+            )
+            db.commit()
+            return cursor.lastrowid
+        except sqlite3.IntegrityError:
+            db.rollback()
+            raise ConflictError("Email já cadastrado")
 
     @classmethod
     def autenticar(cls, email, senha):
+        if not email or not senha:
+            return None
+
         db = get_db()
         cursor = db.cursor()
-        cursor.execute("SELECT * FROM usuarios WHERE email = ?", (email,))
+        cursor.execute("SELECT id, nome, email, senha, tipo FROM usuarios WHERE email = ?", (email,))
         row = cursor.fetchone()
         if not row:
             return None
 
-        armazenada = row["senha"]
-        valido = False
+        if not check_password_hash(row["senha"], senha):
+            return None
 
-        # Suporte a hash seguro com fallback para senhas legadas pré-existentes
-        if check_password_hash(armazenada, senha):
-            valido = True
-        elif armazenada == senha:
-            # Senha legada em texto puro: autentica e atualiza para hash
-            valido = True
-            novo_hash = generate_password_hash(senha)
-            cursor.execute("UPDATE usuarios SET senha = ? WHERE id = ?", (novo_hash, row["id"]))
-            db.commit()
-
-        if valido:
-            return {
-                "id": row["id"],
-                "nome": row["nome"],
-                "email": row["email"],
-                "tipo": row["tipo"]
-            }
-        return None
+        return {
+            "id": row["id"],
+            "nome": row["nome"],
+            "email": row["email"],
+            "tipo": row["tipo"]
+        }
 
     @classmethod
     def contar(cls):

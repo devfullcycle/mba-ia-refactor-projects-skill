@@ -12,6 +12,17 @@ Content-Type: application/json
   "card": "4111222233334444"
 }
 
+### Checkout - sem senha (400 Bad Request - sem fallback padrão)
+POST {{baseUrl}}/api/checkout
+Content-Type: application/json
+
+{
+  "usr": "SemSenha",
+  "eml": "semsenha@teste.com",
+  "c_id": 1,
+  "card": "4111222233334444"
+}
+
 ### Checkout - pagamento recusado
 POST {{baseUrl}}/api/checkout
 Content-Type: application/json
@@ -19,7 +30,7 @@ Content-Type: application/json
 {
   "usr": "João",
   "eml": "joao@teste.com",
-  "pwd": "123",
+  "pwd": "senhaforte123",
   "c_id": 1,
   "card": "5111222233334444"
 }

@@ -1,4 +1,6 @@
+from config.settings import Config
 from .database import get_db
+
 
 class PedidoModel:
     @classmethod
@@ -32,12 +34,48 @@ class PedidoModel:
         return pedidos_ordem
 
     @classmethod
+    def _validar_e_calcular_itens(cls, cursor, itens):
+        """Valida existência e estoque dos itens e calcula o total do pedido."""
+        total = 0.0
+        produtos_validados = []
+
+        for item in itens:
+            if not isinstance(item, dict):
+                return None, "Dados inválidos nos itens do pedido"
+
+            produto_id = item.get("produto_id")
+            quantidade = item.get("quantidade", 0)
+
+            if not produto_id or isinstance(quantidade, bool) or not isinstance(quantidade, int) or quantidade <= 0:
+                return None, "Dados inválidos nos itens do pedido"
+
+            cursor.execute(
+                "SELECT id, nome, preco, estoque FROM produtos WHERE id = ? AND ativo = 1",
+                (produto_id,)
+            )
+            produto = cursor.fetchone()
+
+            if produto is None:
+                return None, f"Produto {produto_id} não encontrado"
+            if produto["estoque"] < quantidade:
+                return None, f"Estoque insuficiente para {produto['nome']}"
+
+            total += produto["preco"] * quantidade
+            produtos_validados.append({
+                "produto_id": produto_id,
+                "quantidade": quantidade,
+                "preco_unitario": produto["preco"]
+            })
+
+        return (produtos_validados, round(total, 2)), None
+
+    @classmethod
     def listar_todos(cls):
         """Elimina o anti-pattern N+1 executando um único JOIN consolidado."""
         db = get_db()
         cursor = db.cursor()
         query = """
-            SELECT 
+            SELECT
                 p.id AS pedido_id, p.usuario_id, p.status, p.total, p.criado_em,
                 ip.id AS item_id, ip.produto_id, ip.quantidade, ip.preco_unitario,
                 prod.nome AS produto_nome
@@ -56,7 +94,7 @@ class PedidoModel:
         db = get_db()
         cursor = db.cursor()
         query = """
-            SELECT 
+            SELECT
                 p.id AS pedido_id, p.usuario_id, p.status, p.total, p.criado_em,
                 ip.id AS item_id, ip.produto_id, ip.quantidade, ip.preco_unitario,
                 prod.nome AS produto_nome
@@ -76,43 +114,20 @@ class PedidoModel:
         db = get_db()
         cursor = db.cursor()
 
-        # Verificar se usuário existe
         cursor.execute("SELECT id FROM usuarios WHERE id = ?", (usuario_id,))
         if not cursor.fetchone():
             return {"erro": f"Usuário {usuario_id} não encontrado"}
 
-        total = 0.0
-        produtos_validados = []
+        resultado_itens, erro = cls._validar_e_calcular_itens(cursor, itens)
+        if erro:
+            return {"erro": erro}
 
-        # Validação prévia de existência e estoque de todos os itens
-        for item in itens:
-            produto_id = item.get("produto_id")
-            quantidade = item.get("quantidade", 0)
-
-            if not produto_id or quantidade <= 0:
-                return {"erro": "Dados inválidos nos itens do pedido"}
-
-            cursor.execute("SELECT id, nome, preco, estoque FROM produtos WHERE id = ? AND ativo = 1", (produto_id,))
-            produto = cursor.fetchone()
-
-            if produto is None:
-                return {"erro": f"Produto {produto_id} não encontrado"}
-            if produto["estoque"] < quantidade:
-                return {"erro": f"Estoque insuficiente para {produto['nome']}"}
-
-            subtotal = produto["preco"] * quantidade
-            total += subtotal
-            produtos_validados.append({
-                "produto_id": produto_id,
-                "quantidade": quantidade,
-                "preco_unitario": produto["preco"]
-            })
+        produtos_validados, total = resultado_itens
 
         try:
-            # Iniciar gravação atômica
             cursor.execute(
-                "INSERT INTO pedidos (usuario_id, status, total) VALUES (?, 'pendente', ?)",
-                (usuario_id, round(total, 2))
+                "INSERT INTO pedidos (usuario_id, status, total) VALUES (?, ?, ?)",
+                (usuario_id, Config.ORDER_STATUS_PENDING, total)
             )
             pedido_id = cursor.lastrowid
 
@@ -130,10 +145,10 @@ class PedidoModel:
                 )
 
             db.commit()
-            return {"pedido_id": pedido_id, "total": round(total, 2)}
-        except Exception as e:
+            return {"pedido_id": pedido_id, "total": total}
+        except Exception:
             db.rollback()
-            raise e
+            raise
 
     @classmethod
     def atualizar_status(cls, pedido_id, novo_status):

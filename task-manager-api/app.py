@@ -4,10 +4,11 @@ from flask import Flask, jsonify
 from flask_cors import CORS
 
 from config.settings import Config
-from database import db
+from database import check_connection, db
 from middlewares.error_handler import register_error_handlers
 from routes.task_routes import task_bp
 from routes.user_routes import user_bp
+from routes.category_routes import category_bp
 from routes.report_routes import report_bp
 
 logging.basicConfig(
@@ -16,8 +17,12 @@ logging.basicConfig(
 )
 logger = logging.getLogger('task_manager_api')
 
+
 def create_app(config_class=Config):
     """Application Factory para inicialização desacoplada do Flask."""
+    if hasattr(config_class, 'validate'):
+        config_class.validate()
+
     app = Flask(__name__)
     app.config.from_object(config_class)
 
@@ -31,14 +36,18 @@ def create_app(config_class=Config):
     # Registrar Blueprints de rotas
     app.register_blueprint(task_bp)
     app.register_blueprint(user_bp)
+    app.register_blueprint(category_bp)
     app.register_blueprint(report_bp)
 
     @app.route('/health', methods=['GET'])
     def health():
+        db_ok = check_connection()
+        status_code = 200 if db_ok else 503
         return jsonify({
-            'status': 'ok',
+            'status': 'ok' if db_ok else 'degraded',
+            'database': 'connected' if db_ok else 'unreachable',
             'timestamp': str(datetime.now(timezone.utc))
-        }), 200
+        }), status_code
 
     @app.route('/', methods=['GET'])
     def index():
@@ -52,8 +61,9 @@ def create_app(config_class=Config):
 
     return app
 
+
 app = create_app()
 
 if __name__ == '__main__':
-    logger.info(f"Iniciando Task Manager API em http://{Config.HOST}:{Config.PORT}")
+    logger.info("Iniciando Task Manager API em http://%s:%s", Config.HOST, Config.PORT)
     app.run(host=Config.HOST, port=Config.PORT, debug=Config.DEBUG)

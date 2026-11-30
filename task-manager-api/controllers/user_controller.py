@@ -1,22 +1,35 @@
 import logging
-import re
+from sqlalchemy import func
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import joinedload
 from database import db
 from models.user import User
 from models.task import Task
+from utils.helpers import (
+    MIN_PASSWORD_LENGTH,
+    VALID_ROLES,
+    sanitize_string,
+    validate_email,
+)
 
 logger = logging.getLogger(__name__)
+
 
 class UserController:
 
     @staticmethod
     def get_all_users():
-        """Recupera usuários com tarefas pré-carregadas via joinedload para evitar N+1 queries."""
-        users = User.query.options(joinedload(User.tasks)).all()
+        """Recupera usuários e contagem de tarefas com query agregada única (sem N+1)."""
+        rows = (
+            db.session.query(User, func.count(Task.id).label('task_count'))
+            .outerjoin(Task, Task.user_id == User.id)
+            .group_by(User.id)
+            .all()
+        )
         result = []
-        for u in users:
-            user_data = u.to_dict()
-            user_data['task_count'] = len(u.tasks)
+        for user, task_count in rows:
+            user_data = user.to_dict()
+            user_data['task_count'] = task_count
             result.append(user_data)
         return result, 200
 
@@ -32,11 +45,11 @@ class UserController:
 
     @staticmethod
     def create_user(data: dict):
-        if not data:
+        if not isinstance(data, dict) or not data:
             return {'error': 'Dados inválidos'}, 400
 
-        name = data.get('name')
-        email = data.get('email')
+        name = sanitize_string(data.get('name'))
+        email = sanitize_string(data.get('email')).lower()
         password = data.get('password')
         role = data.get('role', 'user')
 
@@ -47,33 +60,33 @@ class UserController:
         if not password:
             return {'error': 'Senha é obrigatória'}, 400
 
-        if not re.match(r'^[a-zA-Z0-9+_.-]+@[a-zA-Z0-9.-]+$', str(email)):
+        if not validate_email(email):
             return {'error': 'Email inválido'}, 400
 
-        if len(str(password)) < 4:
-            return {'error': 'Senha deve ter no mínimo 4 caracteres'}, 400
+        if len(str(password)) < MIN_PASSWORD_LENGTH:
+            return {'error': f'Senha deve ter no mínimo {MIN_PASSWORD_LENGTH} caracteres'}, 400
 
         existing = User.query.filter_by(email=email).first()
         if existing:
             return {'error': 'Email já cadastrado'}, 409
 
-        if role not in ['user', 'admin', 'manager']:
+        if role not in VALID_ROLES:
             return {'error': 'Role inválido'}, 400
 
         user = User()
-        user.name = str(name).strip()
-        user.email = str(email).strip().lower()
+        user.name = name
+        user.email = email
         user.set_password(str(password))
         user.role = role
 
         try:
             db.session.add(user)
             db.session.commit()
-            logger.info(f"Usuário criado com sucesso: ID {user.id} - '{user.name}'")
+            logger.info("Usuário criado com sucesso: ID %s - '%s'", user.id, user.name)
             return user.to_dict(), 201
-        except Exception as e:
+        except SQLAlchemyError as exc:
             db.session.rollback()
-            logger.error(f"Erro ao criar usuário: {str(e)}", exc_info=True)
+            logger.error("Erro ao criar usuário: %s", exc, exc_info=True)
             return {'error': 'Erro ao criar usuário'}, 500
 
     @staticmethod
@@ -82,17 +95,17 @@ class UserController:
         if not user:
             return {'error': 'Usuário não encontrado'}, 404
 
-        if not data:
+        if not isinstance(data, dict) or not data:
             return {'error': 'Dados inválidos'}, 400
 
         if 'name' in data:
-            name = str(data['name']).strip()
+            name = sanitize_string(data['name'])
             if name:
                 user.name = name
 
         if 'email' in data:
-            email = str(data['email']).strip().lower()
-            if not re.match(r'^[a-zA-Z0-9+_.-]+@[a-zA-Z0-9.-]+$', email):
+            email = sanitize_string(data['email']).lower()
+            if not validate_email(email):
                 return {'error': 'Email inválido'}, 400
 
             existing = User.query.filter_by(email=email).first()
@@ -101,14 +114,14 @@ class UserController:
             user.email = email
 
         if 'password' in data:
-            pwd = str(data['password'])
-            if len(pwd) < 4:
+            pwd = str(data['password']) if data['password'] is not None else ''
+            if len(pwd) < MIN_PASSWORD_LENGTH:
                 return {'error': 'Senha muito curta'}, 400
             user.set_password(pwd)
 
         if 'role' in data:
             role = data['role']
-            if role not in ['user', 'admin', 'manager']:
+            if role not in VALID_ROLES:
                 return {'error': 'Role inválido'}, 400
             user.role = role
 
@@ -117,11 +130,11 @@ class UserController:
 
         try:
             db.session.commit()
-            logger.info(f"Usuário atualizado com sucesso: ID {user.id}")
+            logger.info("Usuário atualizado com sucesso: ID %s", user.id)
             return user.to_dict(), 200
-        except Exception as e:
+        except SQLAlchemyError as exc:
             db.session.rollback()
-            logger.error(f"Erro ao atualizar usuário {user_id}: {str(e)}", exc_info=True)
+            logger.error("Erro ao atualizar usuário %s: %s", user_id, exc, exc_info=True)
             return {'error': 'Erro ao atualizar'}, 500
 
     @staticmethod
@@ -131,14 +144,14 @@ class UserController:
             return {'error': 'Usuário não encontrado'}, 404
 
         try:
-            # Deleção atômica via cascade configurado no SQLAlchemy
+            # Deleção atômica via cascade configurado no SQLAlchemy e ON DELETE CASCADE nativo
             db.session.delete(user)
             db.session.commit()
-            logger.info(f"Usuário deletado com sucesso: ID {user_id}")
+            logger.info("Usuário deletado com sucesso: ID %s", user_id)
             return {'message': 'Usuário deletado com sucesso'}, 200
-        except Exception as e:
+        except SQLAlchemyError as exc:
             db.session.rollback()
-            logger.error(f"Erro ao deletar usuário {user_id}: {str(e)}", exc_info=True)
+            logger.error("Erro ao deletar usuário %s: %s", user_id, exc, exc_info=True)
             return {'error': 'Erro ao deletar'}, 500
 
     @staticmethod
@@ -165,16 +178,16 @@ class UserController:
 
     @staticmethod
     def login(data: dict):
-        if not data:
+        if not isinstance(data, dict) or not data:
             return {'error': 'Dados inválidos'}, 400
 
-        email = data.get('email')
+        email = sanitize_string(data.get('email')).lower()
         password = data.get('password')
 
         if not email or not password:
             return {'error': 'Email e senha são obrigatórios'}, 400
 
-        user = User.query.filter_by(email=str(email).strip().lower()).first()
+        user = User.query.filter_by(email=email).first()
         if not user or not user.check_password(str(password)):
             return {'error': 'Credenciais inválidas'}, 401
 
