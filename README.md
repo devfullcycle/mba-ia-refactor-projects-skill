@@ -450,31 +450,31 @@ A skill deve atingir os seguintes mínimos em **todos os 3 projetos**:
 
 ## Análise Manual
 
-Análise feita lendo o código dos três projetos antes de criar a skill. Os problemas foram classificados pela escala de severidade da seção [Definição de Severidades](#definição-de-severidades). A tabela completa de cada projeto, com arquivo/linha e justificativa, está em `docs/analise-manual.md` dentro do projeto.
+Análise feita lendo o código dos três projetos antes de criar a skill. Os problemas foram classificados pela escala de severidade da seção [Definição de Severidades](#definição-de-severidades). Quando um problema se encaixa em mais de uma severidade, adotei a mais alta (pior cenário). A tabela completa de cada projeto, com arquivo/linha e justificativa, está em `docs/analise-manual.md` dentro do projeto.
 
 | Projeto | Stack | CRITICAL | HIGH | MEDIUM | LOW | Total | Detalhes |
 |---|---|:-:|:-:|:-:|:-:|:-:|---|
-| code-smells-project | Python + Flask (sqlite3 puro) | 4 | 3 | 3 | 2 | 12 | [analise-manual.md](code-smells-project/docs/analise-manual.md) |
-| ecommerce-api-legacy | Node.js + Express (sqlite3 em memória) | 5 | 2 | 3 | 2 | 12 | [analise-manual.md](ecommerce-api-legacy/docs/analise-manual.md) |
-| task-manager-api | Python + Flask + SQLAlchemy | 4 | 2 | 5 | 2 | 13 | [analise-manual.md](task-manager-api/docs/analise-manual.md) |
+| code-smells-project | Python + Flask (sqlite3 puro) | 6 | 1 | 3 | 2 | 12 | [analise-manual.md](code-smells-project/docs/analise-manual.md) |
+| ecommerce-api-legacy | Node.js + Express (sqlite3 em memória) | 6 | 2 | 2 | 2 | 12 | [analise-manual.md](ecommerce-api-legacy/docs/analise-manual.md) |
+| task-manager-api | Python + Flask + SQLAlchemy | 5 | 1 | 5 | 2 | 13 | [analise-manual.md](task-manager-api/docs/analise-manual.md) |
 
 ### Principais achados por projeto
 
 **code-smells-project**: monolito em 4 arquivos
-- **CRITICAL**: SQL Injection em quase todas as queries (`models.py`); `POST /admin/query` executa SQL arbitrário sem autenticação (`app.py:59-78`); `SECRET_KEY` hardcoded e devolvido em `GET /health` (`controllers.py:289`); senhas em texto puro retornadas por `GET /usuarios`.
-- **HIGH**: `debug=True` em `0.0.0.0`; regras de negócio misturadas a SQL em `models.py`; conexão SQLite global compartilhada entre threads.
+- **CRITICAL**: SQL Injection em quase todas as queries (`models.py`); `POST /admin/query` executa SQL arbitrário sem autenticação (`app.py:59-78`); `SECRET_KEY` hardcoded e devolvido em `GET /health` (`controllers.py:289`); senhas em texto puro retornadas por `GET /usuarios`; `debug=True` em `0.0.0.0` (debugger do Werkzeug exposto); God Class `models.py` com SQL dos 4 domínios e regras de negócio.
+- **HIGH**: conexão SQLite global compartilhada entre threads.
 - **MEDIUM**: N+1 na listagem de pedidos; validação de produto duplicada (e já divergente); `except Exception` vazando `str(e)` e falta de validação (quantidade negativa aumenta o estoque).
 - **LOW**: `print` como log; magic numbers (faixas de desconto) e imports não usados.
 
 **ecommerce-api-legacy**: God Class em Node.js
-- **CRITICAL**: `AppManager` concentra conexão, schema, seed, rotas e regras (`src/AppManager.js:4-139`); credenciais `pk_live_`/senha de banco no código (`src/utils.js:1-7`); número de cartão gravado em log (`src/AppManager.js:45`); "hash" de senha reversível e senha padrão `123456`; rotas admin sem autenticação.
-- **HIGH**: checkout em callback hell sem transação; estado global mutável (`globalCache`).
-- **MEDIUM**: N+1 no relatório financeiro; erros ignorados (crash em `enrollments.length`); delete sem integridade referencial.
+- **CRITICAL**: `AppManager` concentra conexão, schema, seed, rotas e regras (`src/AppManager.js:4-139`); credenciais `pk_live_`/senha de banco no código (`src/utils.js:1-7`); número de cartão gravado em log (`src/AppManager.js:45`); "hash" de senha reversível e senha padrão `123456`; rotas admin sem autenticação; erros ignorados que derrubam o processo (crash em `enrollments.length`).
+- **HIGH**: checkout em callback hell sem transação; estado global mutável sem DI (`globalCache`, `totalRevenue`).
+- **MEDIUM**: N+1 no relatório financeiro; delete sem integridade referencial.
 - **LOW**: nomes `u/e/p/cid/cc` e `usr/eml/pwd`; magic strings e código morto.
 
 **task-manager-api**: organização parcial
-- **CRITICAL**: segredos hardcoded (`SECRET_KEY`, senha SMTP); senhas com MD5; hash da senha devolvido por `to_dict()`; token `fake-jwt-token-<id>` e nenhuma rota protegida (qualquer um cria um admin).
-- **HIGH**: lógica de negócio nas rotas, enquanto `services/`, `helpers.process_task_data` e `Task.is_overdue()` existem mas não são usados; `debug=True` em `0.0.0.0`.
+- **CRITICAL**: segredos hardcoded (`SECRET_KEY`, senha SMTP); senhas com MD5; hash da senha devolvido por `to_dict()`; token `fake-jwt-token-<id>` e nenhuma rota protegida (qualquer um cria um admin); `debug=True` em `0.0.0.0`.
+- **HIGH**: lógica de negócio nas rotas, enquanto `services/`, `helpers.process_task_data` e `Task.is_overdue()` existem mas não são usados.
 - **MEDIUM**: N+1 em `/tasks`, `/users` e relatórios; regra "overdue" copiada em 6 lugares; `except:` genérico; validação frágil (500 com `priority` string); **APIs deprecated**: `Model.query.get()` → `db.session.get()` e `datetime.utcnow()` → `datetime.now(timezone.utc)`.
 - **LOW**: imports não usados; magic numbers, `print` e condicionais verbosas.
 

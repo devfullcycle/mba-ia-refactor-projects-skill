@@ -4,13 +4,13 @@
 **Domínio:** Task Manager (tasks, usuários, categorias, relatórios)
 **Arquitetura atual:** separação parcial em `models/`, `routes/` (blueprints), `services/` e `utils/`. Na prática, as rotas concentram validação, regra de negócio, consultas e serialização. `services/` e `utils/` existem, mas quase não são usados.
 
-Escala de severidade: a definida em `docs/DESAFIO.MD` (CRITICAL, HIGH, MEDIUM, LOW).
+Escala de severidade: a definida em `docs/DESAFIO.MD` (CRITICAL, HIGH, MEDIUM, LOW). Critério de desempate: quando um problema se encaixa em mais de uma severidade, vale a mais alta (pior cenário).
 
 ## Resumo
 
 | CRITICAL | HIGH | MEDIUM | LOW | Total |
 |:-:|:-:|:-:|:-:|:-:|
-| 4 | 2 | 5 | 2 | **13** |
+| 5 | 1 | 5 | 2 | **13** |
 
 ## Problemas
 
@@ -20,8 +20,8 @@ Escala de severidade: a definida em `docs/DESAFIO.MD` (CRITICAL, HIGH, MEDIUM, L
 | 2 | CRITICAL | Senhas com hash MD5 sem salt | `models/user.py:27-32` | MD5 é quebrável por rainbow table em segundos, e o seed usa senhas como `'1234'`/`'abcd'`. Deve usar `werkzeug.security.generate_password_hash` (scrypt/pbkdf2) ou bcrypt. |
 | 3 | CRITICAL | Hash da senha exposto nas respostas da API | `models/user.py:16-25`; usado em `routes/user_routes.py:33, 85, 129, 209` | `User.to_dict()` inclui `password`. Por isso `GET /users/<id>`, `POST /users`, `PUT /users/<id>` e `POST /login` devolvem o hash MD5, que é reversível na prática (ver #2). |
 | 4 | CRITICAL | Autenticação falsa e nenhuma autorização | `routes/user_routes.py:210`, `routes/user_routes.py:52, 71, 119-122` | O login devolve `'fake-jwt-token-' + id`, que é previsível e nunca é verificado. Nenhuma rota é protegida. Qualquer pessoa pode criar um usuário `role: admin` ou promover outro via `PUT`, e pode deletar usuários, tasks e categorias. |
-| 5 | HIGH | Regras de negócio nas rotas, com camadas de serviço/utils ignoradas | `routes/task_routes.py:85-223`, `routes/report_routes.py:12-155`, `routes/user_routes.py:42-151`; não usados: `services/notification_service.py:4`, `utils/helpers.py:57-108, 110-116`, `models/task.py:50-60` | As rotas fazem validação, regra de domínio, consulta e serialização. Já existem `process_task_data`, as constantes `VALID_STATUSES` etc., `Task.is_overdue()` e `NotificationService`, mas **nenhum é chamado**. A organização em pastas é só aparente. Falta uma camada de controller/service entre a rota e o model. |
-| 6 | HIGH | Modo debug ligado e servidor exposto em `0.0.0.0` | `app.py:34` | Debugger do Werkzeug ativo em host público permite execução de código. Junto com o #1, a config não é separada por ambiente. |
+| 5 | CRITICAL | Modo debug ligado e servidor exposto em `0.0.0.0` | `app.py:34` | O debugger do Werkzeug ativo em host público permite executar código e mostra stack traces com código-fonte e variáveis. No pior cenário é execução remota de código e vazamento de dados, por isso CRITICAL. Junto com o #1, mostra que a config não é separada por ambiente. |
+| 6 | HIGH | Regras de negócio nas rotas, com camadas de serviço/utils ignoradas | `routes/task_routes.py:85-223`, `routes/report_routes.py:12-155`, `routes/user_routes.py:42-151`; não usados: `services/notification_service.py:4`, `utils/helpers.py:57-108, 110-116`, `models/task.py:50-60` | As rotas fazem validação, regra de domínio, consulta e serialização. Já existem `process_task_data`, as constantes `VALID_STATUSES` etc., `Task.is_overdue()` e `NotificationService`, mas **nenhum é chamado**. A organização em pastas é só aparente. Falta uma camada de controller/service entre a rota e o model. |
 | 7 | MEDIUM | Queries N+1 | `routes/task_routes.py:41-57`, `routes/user_routes.py:22`, `routes/report_routes.py:53-68, 160-164` | `GET /tasks` faz `User.query.get` e `Category.query.get` por task. `GET /users` faz lazy-load de `u.tasks` por usuário. O relatório faz uma query por usuário e `/categories` um `count()` por categoria. O summary ainda dispara 12 `count()` separados (`report_routes.py:15-28`). Deveria usar `joinedload` / `GROUP BY`. |
 | 8 | MEDIUM | Duplicação da regra "overdue", da serialização e das validações | overdue: `routes/task_routes.py:30-39, 71-80, 283-287`, `routes/user_routes.py:171-180`, `routes/report_routes.py:33-43, 132-135` (vs `models/task.py:50-60`); serialização: `routes/task_routes.py:17-28` (vs `Task.to_dict`); validação: `routes/task_routes.py:96-124` vs `166-198` | A mesma regra está copiada em 6 lugares, enquanto o método do model fica sem uso. Qualquer mudança na regra precisa ser replicada à mão, com risco de divergência. |
 | 9 | MEDIUM | `except:` genérico e tratamento de erro não centralizado | `routes/task_routes.py:62, 137, 204, 236`; `routes/user_routes.py:130, 149`; `routes/report_routes.py:186, 207, 221`; `utils/helpers.py:46, 49, 88` | O `except:` sem tipo engole tudo, inclusive `KeyboardInterrupt`/`SystemExit`, e esconde a causa. `GET /tasks` envolve a função inteira e devolve só "Erro interno". Não há `errorhandler` global. |
