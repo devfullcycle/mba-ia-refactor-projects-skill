@@ -460,7 +460,7 @@ A skill `refactor-arch` usa esta tabela para decidir onde gravar o relatório da
 
 ## Análise Manual
 
-Análise feita lendo o código dos três projetos antes de criar a skill. Os problemas foram classificados pela escala de severidade da seção [Definição de Severidades](#definição-de-severidades). Quando um problema se encaixa em mais de uma severidade, adotei a mais alta (pior cenário). A tabela completa de cada projeto, com arquivo/linha e justificativa, está em `docs/analise-manual.md` dentro do projeto.
+Análise feita lendo o código dos três projetos antes de criar a skill. Os problemas foram classificados pela escala de severidade da seção [Definição de Severidades](#definição-de-severidades). Quando um problema se encaixa em mais de uma severidade, adotei a mais alta (pior cenário). Os arquivos e linhas são os do código original (commit `6d1ce62`). A versão detalhada de cada análise está em `docs/analise-manual.md`, dentro do projeto.
 
 | Projeto | Stack | CRITICAL | HIGH | MEDIUM | LOW | Total | Detalhes |
 |---|---|:-:|:-:|:-:|:-:|:-:|---|
@@ -468,25 +468,59 @@ Análise feita lendo o código dos três projetos antes de criar a skill. Os pro
 | ecommerce-api-legacy | Node.js + Express (sqlite3 em memória) | 6 | 2 | 2 | 2 | 12 | [analise-manual.md](ecommerce-api-legacy/docs/analise-manual.md) |
 | task-manager-api | Python + Flask + SQLAlchemy | 5 | 1 | 5 | 2 | 13 | [analise-manual.md](task-manager-api/docs/analise-manual.md) |
 
-### Principais achados por projeto
+### Problemas por projeto
 
 **code-smells-project**: monolito em 4 arquivos
-- **CRITICAL**: SQL Injection em quase todas as queries (`models.py`); `POST /admin/query` executa SQL arbitrário sem autenticação (`app.py:59-78`); `SECRET_KEY` hardcoded e devolvido em `GET /health` (`controllers.py:289`); senhas em texto puro retornadas por `GET /usuarios`; `debug=True` em `0.0.0.0` (debugger do Werkzeug exposto); God Class `models.py` com SQL dos 4 domínios e regras de negócio.
-- **HIGH**: conexão SQLite global compartilhada entre threads.
-- **MEDIUM**: N+1 na listagem de pedidos; validação de produto duplicada (e já divergente); `except Exception` vazando `str(e)` e falta de validação (quantidade negativa aumenta o estoque).
-- **LOW**: `print` como log; magic numbers (faixas de desconto) e imports não usados.
+
+| # | Severidade | Problema | Arquivo:linha | Por que é relevante |
+|:-:|:-:|---|---|---|
+| 1 | CRITICAL | SQL Injection em quase todas as queries | `models.py:28, 47-50, 57-61, 109-111, 126-129, 289-297` e outras | Permite entrar sem senha (`' OR 1=1 --`) e ler ou alterar qualquer tabela. |
+| 2 | CRITICAL | Endpoints admin sem autenticação | `app.py:47-57, 59-78` | Qualquer pessoa executa SQL arbitrário ou apaga o banco com uma chamada. |
+| 3 | CRITICAL | Segredos hardcoded e devolvidos pela API | `app.py:7`; `controllers.py:286-289` | `GET /health` entrega a `SECRET_KEY`, usada para assinar sessões. |
+| 4 | CRITICAL | Senhas em texto puro, devolvidas pela API | `database.py:76-78`; `models.py:83, 99, 109-111, 126-129` | `GET /usuarios` expõe as senhas de todos, inclusive a do admin. |
+| 5 | CRITICAL | Debug ligado em `0.0.0.0` | `app.py:8, 88` | O debugger do Werkzeug fica acessível pela rede e pode permitir execução remota de código. |
+| 6 | CRITICAL | God Class `models.py` | `models.py:1-314`; `controllers.py:52-54, 208-210, 242-250` | SQL e regras dos 4 domínios juntos: nenhuma regra pode ser testada sem banco e HTTP. |
+| 7 | HIGH | Conexão SQLite global entre threads | `database.py:4-11` | O `commit()` de uma requisição pode confirmar escritas parciais de outra. |
+| 8 | MEDIUM | Queries N+1 na listagem de pedidos | `models.py:171-201, 203-233` | O número de consultas cresce com pedidos e itens, e a resposta fica cada vez mais lenta. |
+| 9 | MEDIUM | Validação, serialização e listagem duplicadas | `controllers.py:28-50, 72-90`; `models.py:12-20, 31-40, 304-313, 171-233` | As cópias já divergiram: a atualização aceita categoria inválida, e a criação não. |
+| 10 | MEDIUM | Erros não centralizados e validação ausente | `controllers.py:10-12, 169-170, 196, 239-240` | `str(e)` vaza detalhes internos, e uma quantidade negativa aumenta o estoque. |
+| 11 | LOW | `print` no lugar de logging | `controllers.py:8, 11, 57, 161, 179, 208-210` e outras; `app.py:56, 83-86` | Não há nível nem como desligar, e o email de quem faz login vai para a saída. |
+| 12 | LOW | Magic numbers e imports não usados | `models.py:2, 257-262`; `controllers.py:52, 242, 285`; `database.py:2` | As faixas de desconto ficam sem explicação, e mudá-las exige procurar valores no código. |
 
 **ecommerce-api-legacy**: God Class em Node.js
-- **CRITICAL**: `AppManager` concentra conexão, schema, seed, rotas e regras (`src/AppManager.js:4-139`); credenciais `pk_live_`/senha de banco no código (`src/utils.js:1-7`); número de cartão gravado em log (`src/AppManager.js:45`); "hash" de senha reversível e senha padrão `123456`; rotas admin sem autenticação; erros ignorados que derrubam o processo (crash em `enrollments.length`).
-- **HIGH**: checkout em callback hell sem transação; estado global mutável sem DI (`globalCache`, `totalRevenue`).
-- **MEDIUM**: N+1 no relatório financeiro; delete sem integridade referencial.
-- **LOW**: nomes `u/e/p/cid/cc` e `usr/eml/pwd`; magic strings e código morto.
+
+| # | Severidade | Problema | Arquivo:linha | Por que é relevante |
+|:-:|:-:|---|---|---|
+| 1 | CRITICAL | God Class `AppManager` | `src/AppManager.js:4-139` | Banco, rotas e regras na mesma classe: nada pode ser testado isoladamente. |
+| 2 | CRITICAL | Credenciais de produção hardcoded | `src/utils.js:1-7` | Quem lê o repositório obtém a senha do banco e a chave `pk_live_` do gateway. |
+| 3 | CRITICAL | Número do cartão e chave do gateway em log | `src/AppManager.js:45` | Expõe dados de pagamento a quem acessa os logs e viola o PCI-DSS. |
+| 4 | CRITICAL | "Hash" de senha inseguro e senha padrão | `src/utils.js:17-23`; `src/AppManager.js:18, 68` | Senhas com o mesmo prefixo geram o mesmo valor, e quem não envia senha recebe `123456`. |
+| 5 | CRITICAL | Endpoints admin sem autenticação | `src/AppManager.js:80, 131` | Qualquer pessoa lê nomes e valores pagos ou apaga usuários. |
+| 6 | CRITICAL | Erros ignorados que derrubam a aplicação | `src/AppManager.js:57, 92-93, 104, 106, 133-135` | Uma falha de banco lança exceção dentro de um callback e tira a API inteira do ar. |
+| 7 | HIGH | Checkout em callback hell, sem transação | `src/AppManager.js:37-77` | Uma falha no meio deixa matrícula sem pagamento, e o fluxo é difícil de manter. |
+| 8 | HIGH | Estado global mutável, sem injeção de dependência | `src/utils.js:9-15, 25`; `src/AppManager.js:2, 59` | O cache só cresce, e o estado compartilhado impede isolar testes. |
+| 9 | MEDIUM | Queries N+1 no relatório financeiro | `src/AppManager.js:83-128` | São 2 consultas por matrícula, quando um único `JOIN` bastaria. |
+| 10 | MEDIUM | Exclusão sem integridade referencial | `src/AppManager.js:12-15, 131-136` | Matrículas e pagamentos ficam órfãos, e o relatório passa a mostrar "Unknown". |
+| 11 | LOW | Nomenclatura ruim | `src/AppManager.js:29-33`; `src/utils.js:17`; `src/app.js:13` | Nomes como `u`, `cc` e `usr` dificultam entender o código e a API. |
+| 12 | LOW | Magic numbers/strings e código morto | `src/utils.js:19`; `src/AppManager.js:2, 26, 46, 48, 54, 108` | A regra de aprovação do cartão (`"4"`) fica escondida em um literal. |
 
 **task-manager-api**: organização parcial
-- **CRITICAL**: segredos hardcoded (`SECRET_KEY`, senha SMTP); senhas com MD5; hash da senha devolvido por `to_dict()`; token `fake-jwt-token-<id>` e nenhuma rota protegida (qualquer um cria um admin); `debug=True` em `0.0.0.0`.
-- **HIGH**: lógica de negócio nas rotas, enquanto `services/`, `helpers.process_task_data` e `Task.is_overdue()` existem mas não são usados.
-- **MEDIUM**: N+1 em `/tasks`, `/users` e relatórios; regra "overdue" copiada em 6 lugares; `except:` genérico; validação frágil (500 com `priority` string); **APIs deprecated**: `Model.query.get()` → `db.session.get()` e `datetime.utcnow()` → `datetime.now(timezone.utc)`.
-- **LOW**: imports não usados; magic numbers, `print` e condicionais verbosas.
+
+| # | Severidade | Problema | Arquivo:linha | Por que é relevante |
+|:-:|:-:|---|---|---|
+| 1 | CRITICAL | Segredos hardcoded | `app.py:13`; `services/notification_service.py:7-10` | A `SECRET_KEY` e a senha do SMTP ficam no histórico do git. |
+| 2 | CRITICAL | Senhas com MD5 sem salt | `models/user.py:27-32` | O MD5 é revertido em segundos, então um vazamento do banco entrega as senhas. |
+| 3 | CRITICAL | Hash da senha devolvido pela API | `models/user.py:16-25`; `routes/user_routes.py:33, 85, 129, 209` | Somado ao MD5, qualquer pessoa descobre a senha do administrador. |
+| 4 | CRITICAL | Autenticação falsa e nenhuma autorização | `routes/user_routes.py:52, 71, 119-122, 210` | O token é previsível e nunca é verificado: qualquer pessoa cria um admin ou apaga usuários. |
+| 5 | CRITICAL | Debug ligado em `0.0.0.0` | `app.py:34` | O debugger fica acessível pela rede e pode permitir execução remota de código. |
+| 6 | HIGH | Regras nas rotas, com camadas ignoradas | `routes/task_routes.py:85-223`; `routes/report_routes.py:12-155`; `routes/user_routes.py:42-151` | A separação é só aparente: corrigir uma regra no model ou no service não muda a API. |
+| 7 | MEDIUM | Queries N+1 | `routes/task_routes.py:41-57`; `routes/user_routes.py:22`; `routes/report_routes.py:53-68, 160-164` | As listagens fazem consultas extras para cada item e pioram com o volume. |
+| 8 | MEDIUM | Regra "overdue", serialização e validações duplicadas | `routes/task_routes.py:17-39, 71-80, 96-124, 166-198, 283-287`; `routes/user_routes.py:171-180`; `routes/report_routes.py:33-43, 132-135` | A regra de atraso foi copiada em 6 lugares, e uma mudança esquecida gera resultados diferentes. |
+| 9 | MEDIUM | `except:` genérico e erros não centralizados | `routes/task_routes.py:62, 137, 204, 236`; `routes/user_routes.py:130, 149`; `routes/report_routes.py:186, 207, 221` | A causa real do erro se perde, o que dificulta o diagnóstico. |
+| 10 | MEDIUM | Validação ausente ou frágil | `routes/task_routes.py:113, 182, 261, 264`; `routes/report_routes.py:180, 196-197, 202` | Entradas simples, como `priority` em texto, derrubam a requisição com erro 500. |
+| 11 | MEDIUM | **APIs deprecated**: `Model.query.get()` e `datetime.utcnow()` | `routes/task_routes.py:42, 51, 67`; `routes/user_routes.py:29`; `models/task.py:15, 16, 52` e outras | Podem quebrar em upgrades. Equivalentes: `db.session.get()` e `datetime.now(timezone.utc)`. |
+| 12 | LOW | Imports não usados | `app.py:7`; `routes/task_routes.py:7`; `routes/report_routes.py:7-8`; `utils/helpers.py:3-7` e outras | Poluem a leitura e escondem as dependências reais. |
+| 13 | LOW | Magic numbers, `print` como log e condicionais verbosas | `routes/task_routes.py:96, 99, 113, 149, 153`; `models/user.py:34-38`; `models/task.py:38-60` e outras | Os limites ficam espalhados, embora `helpers.py` já tenha constantes para eles. |
 
 ### Por que esses problemas importam
 
@@ -702,6 +736,7 @@ DELETE /users/3 (sem token)    → 401 {"error":"Token de administrador ausente 
 - No P2, `DELETE /api/users/:id` anonimiza usuários com matrícula em vez de apagar a linha: nome, email e senha são descartados, e os pagamentos continuam no relatório como "Usuário removido". A skill havia gerado um 409 nesse caso, que impedia qualquer exclusão; o comportamento foi ajustado depois da execução.
 - No P1, `POST /pedidos` continua aceitando o `usuario_id` informado, porque o projeto não tem login com token.
 - No P1, `POST /admin/query` foi mantido, protegido por token. Executar SQL livre continua sendo um risco aceito.
+- No P1 e no P3, o seed mantém no código as senhas fracas dos usuários de exemplo (como `admin123` e `1234`), gravadas no banco com bcrypt. Servem só para desenvolvimento: em outro ambiente, é preciso trocá-las.
 
 ## Como Executar
 
