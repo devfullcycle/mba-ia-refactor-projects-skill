@@ -1,4 +1,6 @@
 @baseUrl = http://localhost:3000
+# Mesmo valor de ADMIN_TOKEN no .env
+@adminToken = 
 
 ### Checkout - sucesso
 POST {{baseUrl}}/api/checkout
@@ -26,6 +28,8 @@ Content-Type: application/json
 
 ### Relatório financeiro administrativo
 GET {{baseUrl}}/api/admin/financial-report
+Authorization: Bearer {{adminToken}}
 
-### Deletar usuário
+### Deletar usuário (responde 409 se ele tiver matrículas)
 DELETE {{baseUrl}}/api/users/1
+Authorization: Bearer {{adminToken}}
