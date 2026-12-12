@@ -17,11 +17,11 @@ base = f"http://127.0.0.1:{plan['port']}"
 saved = {}
 
 
-def request(method, path, body=None, raw=None, token=True, timeout=15):
+def request(method, path, body=None, raw=None, token=None, timeout=15):
     data = raw.encode() if raw is not None else None if body is None else json.dumps(body).encode()
     headers = {"Content-Type": "application/json"} if data is not None else {}
     if token:
-        headers["Authorization"] = f"Bearer {plan['admin_token']}"
+        headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(base + path, data=data, method=method, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -35,6 +35,21 @@ def request(method, path, body=None, raw=None, token=True, timeout=15):
     except ValueError:
         parsed = None
     return {"status": status, "text": text, "json": parsed}
+
+
+def request_item(item):
+    """`token` do caso: false = anônimo; texto = esse valor; ausente = credencial válida.
+
+    A credencial válida é o JWT do login, se o caso já guardou um em `jwt`, ou o token de admin. Quais rotas usam
+    cada um depende das decisões da Fase 2, então um 401/403 com o JWT é repetido com o token de admin.
+    """
+    token = item.get("token", True)
+    tokens = [token] if token is not True else [t for t in (saved.get("jwt"), plan["admin_token"]) if t]
+    for value in tokens:
+        resp = request(item["method"], fill(item["path"]), fill(item.get("body")), item.get("raw"), value)
+        if resp["status"] not in (401, 403):
+            break
+    return resp
 
 
 def dig(value, dotted):
@@ -80,8 +95,7 @@ while time.time() < deadline and app.poll() is None:
 
 if result["booted"]:
     for item in plan["requests"]:
-        resp = request(item["method"], fill(item["path"]), fill(item.get("body")), item.get("raw"),
-                       item.get("token", True))
+        resp = request_item(item)
         for name, where in item.get("save", {}).items():
             found = dig(resp["json"], where)
             if found is not None:

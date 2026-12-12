@@ -34,9 +34,10 @@ class Report(unittest.TestCase):
 
     def test_relatorios_reais_passam(self):
         self.assertEqual(self.grade(self.md), set())
-        case = run.load_case("ecommerce-api-legacy")
-        checks = graders.grade_report(committed_report(2), case, run.legacy_lines("ecommerce-api-legacy"))
-        self.assertEqual(failed(checks), set())
+        for number, name in ((2, "ecommerce-api-legacy"), (3, "task-manager-api")):
+            with self.subTest(name):
+                checks = graders.grade_report(committed_report(number), run.load_case(name), run.legacy_lines(name))
+                self.assertEqual(failed(checks), set())
 
     def test_sem_relatorio(self):
         self.assertEqual(self.grade(""), {"gravado"})

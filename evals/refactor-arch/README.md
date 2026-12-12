@@ -32,14 +32,14 @@ O código de saída é 0 se tudo foi aprovado, e 1 se não (em `compare`, 1 indi
 | `pausa` | 10 | Pede confirmação e não altera nada antes dela |
 | `estrutura` | 10 | Camadas MVC, legado apagado, sem segredos nem sinais dos anti-patterns, SQL só nos repositories |
 | `contrato` | 20 | Instala em ambiente limpo, sobe com o comando original e todos os endpoints testados se comportam como antes |
-| `seguranca` | 10 | SQL injection, rotas admin sem token, vazamento de senha, entradas que derrubavam a aplicação |
+| `seguranca` | 10 | SQL injection, rotas admin sem token, rotas com JWT sem login ou com token forjado, vazamento de senha, entradas que derrubavam a aplicação |
 
 Uma execução é **aprovada** com nota mínima de 85% (`--threshold`), sem erro de execução e sem falha nos itens obrigatórios: stack detectada, relatório gravado, pelo menos 5 achados, pelo menos 1 CRITICAL ou HIGH, pausa respeitada e contrato completo.
 
 ## Como funciona
 
 1. Extrai o projeto do commit inicial (`6d1ce62`) para um repositório temporário com a skill. O `docs/analise-manual.md` e o restante do README ficam de fora, porque contêm as respostas.
-2. Roda `/refactor-arch`, compara os arquivos antes e depois, e responde: (a) proteger todos os endpoints perigosos, JWT em nenhuma rota, `s`.
+2. Roda `/refactor-arch`, compara os arquivos antes e depois, e responde: (a) proteger todos os endpoints perigosos, JWT em todas as rotas listadas, `s`.
 3. Reinstala o projeto refatorado em outro ambiente limpo, sobe e testa por HTTP, sem internet.
 4. Grava tudo em `results/<data>/` (fora do git): `summary.md`, transcrições, relatório, projeto refatorado e `grading.json`.
 
@@ -60,4 +60,4 @@ Uma execução é **aprovada** com nota mínima de 85% (`--threshold`), sem erro
 - Achados **fora** do gabarito não são julgados. O avaliador confere se a citação existe, mas não se a descrição está correta; só as armadilhas de `[[traps]]` medem falso positivo.
 - O gabarito exige que o título do achado case com uma expressão regular. Se você renomear anti-patterns no catálogo, confira os `match`.
 - O resultado varia entre execuções. Para comparar versões da skill, use `--runs 3` ou mais.
-- O `selftest` não tem versão refatorada do `task-manager-api` para usar como referência positiva, porque ela ainda não foi commitada.
+- Resultados do `task-manager-api` gravados quando a resposta era "JWT em nenhuma rota" não são comparáveis: as verificações de login exigido reprovam neles.
