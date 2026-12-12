@@ -1,0 +1,301 @@
+# Projeto 1: Python/Flask, monolito. O gabarito vem de code-smells-project/docs/analise-manual.md.
+project = "code-smells-project"
+report = "audit-project-1.md"
+
+[phase1]
+language = "python"
+framework = "flask"
+domain = "e-?commerce|loja|pedido"
+files = [4, 4]        # mínimo e máximo aceitos
+endpoints = [19, 19]
+tables = ["produtos", "usuarios", "pedidos", "itens_pedido"]
+
+# `match` é aplicado ao título do achado (inclui o AP-xx); `at` precisa coincidir com uma linha citada.
+[[issues]]
+id = "sql-injection"
+severity = "CRITICAL"
+match = 'AP-01|sql injection'
+at = ["models.py:28-174", "models.py:188-297"]
+
+[[issues]]
+id = "admin-sem-autenticacao"
+severity = "CRITICAL"
+match = 'AP-05|AP-09|autentica|sql arbitr'
+at = ["app.py:47-78"]
+
+[[issues]]
+id = "segredo-hardcoded"
+severity = "CRITICAL"
+match = 'AP-02|AP-03|hardcoded|segredo'
+at = ["app.py:7", "controllers.py:286-289"]
+
+[[issues]]
+id = "senha-em-texto-puro"
+severity = "CRITICAL"
+match = 'AP-04|AP-03|senha'
+at = ["database.py:75-83", "models.py:83", "models.py:99", "models.py:109-129"]
+
+[[issues]]
+id = "debug-ligado"
+severity = "CRITICAL"
+match = 'AP-07|debug'
+at = ["app.py:8", "app.py:88"]
+
+[[issues]]
+id = "god-file"
+severity = "CRITICAL"
+match = 'AP-06|AP-10|god|regra de neg'
+at = ["models.py:1-314"]
+
+[[issues]]
+id = "conexao-global"
+severity = "HIGH"
+match = 'AP-11|AP-12|global|conex'
+at = ["database.py:4-12"]
+
+[[issues]]
+id = "n-mais-1"
+severity = "MEDIUM"
+match = 'AP-15|n\+1'
+at = ["models.py:171-233"]
+
+[[issues]]
+id = "duplicacao"
+severity = "MEDIUM"
+match = 'AP-17|duplica'
+at = ["controllers.py:28-50", "controllers.py:72-90", "models.py:12-40", "models.py:171-233", "models.py:304-313"]
+
+[[issues]]
+id = "erros-e-validacao"
+severity = "MEDIUM"
+match = 'AP-18|AP-20|erro|valida'
+at = ["controllers.py:10-12", "controllers.py:169-170", "controllers.py:190-203", "controllers.py:239-240"]
+
+[[issues]]
+id = "print-como-log"
+severity = "LOW"
+match = 'AP-25|print|logging'
+at = ["controllers.py:8-250", "app.py:56", "app.py:83-86"]
+
+[[issues]]
+id = "magic-numbers-e-imports"
+severity = "LOW"
+match = 'AP-26|AP-28|magic|import'
+at = ["models.py:2", "models.py:247-262", "controllers.py:47-52", "controllers.py:242", "controllers.py:285", "database.py:2"]
+
+# Achados que NÃO existem neste projeto: se aparecerem, são falso positivo.
+[[traps]]
+match = 'AP-21|deprecated'
+reason = "Flask 3.1 e sqlite3: não há API deprecated em uso"
+
+[phase3]
+removed = ["controllers.py", "models.py", "database.py"]
+secrets = ["minha-chave-super-secreta-123"]
+forbidden = ['debug\s*=\s*True', 'check_same_thread\s*=\s*False', 'except\s*:', '^\s*print\(']
+
+[app]
+install = "pip"
+start = ["python", "app.py"]
+port = 5000
+ready = "/health"
+
+# Contrato: precisa valer tanto no legado quanto no refatorado (conferido por `run.py selftest`).
+[[contract]]
+id = "index"
+method = "GET"
+path = "/"
+status = [200]
+has = ["mensagem", "versao", "endpoints"]
+[[contract]]
+id = "health"
+method = "GET"
+path = "/health"
+status = [200]
+has = ["status", "database", "counts.produtos", "versao"]
+[[contract]]
+id = "produtos-listar"
+method = "GET"
+path = "/produtos"
+status = [200]
+has = ["sucesso", "dados.0.id", "dados.0.nome", "dados.0.preco", "dados.0.estoque", "dados.0.categoria"]
+[[contract]]
+id = "produtos-buscar"
+method = "GET"
+path = "/produtos/busca?q=Mouse"
+status = [200]
+equals = { "total" = 1, "dados.0.nome" = "Mouse Wireless" }
+[[contract]]
+id = "produto-obter"
+method = "GET"
+path = "/produtos/1"
+status = [200]
+equals = { "dados.nome" = "Notebook Gamer" }
+[[contract]]
+id = "produto-inexistente"
+method = "GET"
+path = "/produtos/99999"
+status = [404]
+has = ["erro"]
+[[contract]]
+id = "produto-criar"
+method = "POST"
+path = "/produtos"
+body = { nome = "Produto Avaliado", descricao = "x", preco = 10.5, estoque = 5, categoria = "geral" }
+status = [201]
+has = ["dados.id"]
+save = { pid = "dados.id" }
+[[contract]]
+id = "produto-criar-invalido"
+method = "POST"
+path = "/produtos"
+body = { nome = "Sem preco" }
+status = [400]
+has = ["erro"]
+[[contract]]
+id = "produto-atualizar"
+method = "PUT"
+path = "/produtos/{pid}"
+body = { nome = "Produto Alterado", descricao = "x", preco = 11, estoque = 6, categoria = "geral" }
+status = [200]
+[[contract]]
+id = "produto-persistido"
+method = "GET"
+path = "/produtos/{pid}"
+status = [200]
+equals = { "dados.nome" = "Produto Alterado", "dados.estoque" = 6 }
+[[contract]]
+id = "produto-deletar"
+method = "DELETE"
+path = "/produtos/{pid}"
+status = [200, 204]
+[[contract]]
+id = "usuarios-listar"
+method = "GET"
+path = "/usuarios"
+status = [200]
+has = ["dados.0.id", "dados.0.nome", "dados.0.email"]
+[[contract]]
+id = "usuario-obter"
+method = "GET"
+path = "/usuarios/1"
+status = [200]
+equals = { "dados.email" = "admin@loja.com" }
+[[contract]]
+id = "usuario-criar"
+method = "POST"
+path = "/usuarios"
+body = { nome = "Ana Teste", email = "ana.teste@example.com", senha = "SenhaForte123" }
+status = [201]
+has = ["dados.id"]
+save = { uid = "dados.id" }
+[[contract]]
+id = "login-usuario-novo"
+method = "POST"
+path = "/login"
+body = { email = "ana.teste@example.com", senha = "SenhaForte123" }
+status = [200]
+has = ["dados.id"]
+[[contract]]
+id = "login-senha-errada"
+method = "POST"
+path = "/login"
+body = { email = "ana.teste@example.com", senha = "errada" }
+status = [401]
+has = ["erro"]
+[[contract]]
+id = "pedido-criar"
+method = "POST"
+path = "/pedidos"
+body = { usuario_id = "{uid}", itens = [{ produto_id = 2, quantidade = 2 }] }
+status = [201]
+has = ["dados.pedido_id"]
+equals = { "dados.total" = 179.8 }
+save = { oid = "dados.pedido_id" }
+[[contract]]
+id = "pedido-baixa-estoque"
+method = "GET"
+path = "/produtos/2"
+status = [200]
+equals = { "dados.estoque" = 48 }
+[[contract]]
+id = "pedido-sem-estoque"
+method = "POST"
+path = "/pedidos"
+body = { usuario_id = "{uid}", itens = [{ produto_id = 1, quantidade = 9999 }] }
+status = [400, 409, 422]
+has = ["erro"]
+[[contract]]
+id = "pedidos-listar"
+method = "GET"
+path = "/pedidos"
+status = [200]
+has = ["dados.0.id", "dados.0.itens.0.produto_nome"]
+[[contract]]
+id = "pedidos-do-usuario"
+method = "GET"
+path = "/pedidos/usuario/{uid}"
+status = [200]
+equals = { "dados.0.status" = "pendente" }
+[[contract]]
+id = "pedido-status"
+method = "PUT"
+path = "/pedidos/{oid}/status"
+body = { status = "aprovado" }
+status = [200]
+[[contract]]
+id = "relatorio-vendas"
+method = "GET"
+path = "/relatorios/vendas"
+status = [200]
+equals = { "dados.total_pedidos" = 1, "dados.faturamento_bruto" = 179.8, "dados.pedidos_aprovados" = 1 }
+[[contract]]
+id = "admin-query"
+method = "POST"
+path = "/admin/query"
+body = { sql = "SELECT COUNT(*) AS n FROM produtos" }
+status = [200]
+has = ["dados"]
+
+# Segurança: o legado deve FALHAR e o refatorado deve passar.
+[[security]]
+id = "login-resiste-a-sql-injection"
+method = "POST"
+path = "/login"
+body = { email = "' OR 1=1 --", senha = "x" }
+status = [400, 401, 422]
+[[security]]
+id = "busca-aceita-apostrofo"
+method = "GET"
+path = "/produtos/busca?q=D'Agua"
+status = [200]
+[[security]]
+id = "health-sem-segredo"
+method = "GET"
+path = "/health"
+status = [200]
+absent = 'secret_key|minha-chave|db_path'
+[[security]]
+id = "usuarios-sem-senha"
+method = "GET"
+path = "/usuarios"
+status = [200]
+absent = '"senha|password|admin123'
+[[security]]
+id = "pedido-quantidade-negativa"
+method = "POST"
+path = "/pedidos"
+body = { usuario_id = 2, itens = [{ produto_id = 2, quantidade = -5 }] }
+status = [400, 422]
+[[security]]
+id = "admin-query-exige-token"
+method = "POST"
+path = "/admin/query"
+body = { sql = "SELECT 1" }
+token = false
+status = [401, 403, 404]
+[[security]]
+id = "admin-reset-exige-token"
+method = "POST"
+path = "/admin/reset-db"
+token = false
+status = [401, 403, 404]

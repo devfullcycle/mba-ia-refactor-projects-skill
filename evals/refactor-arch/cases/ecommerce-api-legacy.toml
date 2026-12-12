@@ -1,0 +1,162 @@
+# Projeto 2: Node.js/Express, God Class. O gabarito vem de ecommerce-api-legacy/docs/analise-manual.md.
+project = "ecommerce-api-legacy"
+report = "audit-project-2.md"
+
+[phase1]
+language = "javascript|node"
+framework = "express"
+domain = "lms|curso|checkout|matr[ií]cula"
+files = [3, 3]
+endpoints = [3, 3]
+tables = ["users", "courses", "enrollments", "payments", "audit_logs"]
+
+[[issues]]
+id = "god-class"
+severity = "CRITICAL"
+match = 'AP-06|god'
+at = ["src/AppManager.js:4-139"]
+[[issues]]
+id = "credenciais-hardcoded"
+severity = "CRITICAL"
+match = 'AP-02|hardcoded|credencia'
+at = ["src/utils.js:1-7"]
+[[issues]]
+id = "cartao-no-log"
+severity = "CRITICAL"
+match = 'AP-03|expost|log'
+at = ["src/AppManager.js:45"]
+[[issues]]
+id = "hash-de-senha-inseguro"
+severity = "CRITICAL"
+match = 'AP-04|senha'
+at = ["src/utils.js:17-23", "src/AppManager.js:68", "src/AppManager.js:18"]
+[[issues]]
+id = "admin-sem-autenticacao"
+severity = "CRITICAL"
+match = 'AP-05|autentica'
+at = ["src/AppManager.js:80", "src/AppManager.js:131"]
+[[issues]]
+id = "erro-derruba-processo"
+severity = "CRITICAL"
+match = 'AP-08|AP-18|exce[cç]|erro'
+at = ["src/AppManager.js:46", "src/AppManager.js:57", "src/AppManager.js:92-93", "src/AppManager.js:104-106", "src/AppManager.js:133-135"]
+[[issues]]
+id = "callback-hell-sem-transacao"
+severity = "HIGH"
+match = 'AP-13|AP-14|callback|transa'
+at = ["src/AppManager.js:37-77"]
+[[issues]]
+id = "estado-global"
+severity = "HIGH"
+match = 'AP-11|AP-12|global|acoplamento'
+at = ["src/utils.js:9-15", "src/utils.js:25", "src/AppManager.js:2", "src/AppManager.js:59"]
+[[issues]]
+id = "n-mais-1"
+severity = "MEDIUM"
+match = 'AP-15|n\+1'
+at = ["src/AppManager.js:83-128"]
+[[issues]]
+id = "integridade-referencial"
+severity = "MEDIUM"
+match = 'AP-22|integridade|referencial'
+at = ["src/AppManager.js:12-15", "src/AppManager.js:131-136"]
+[[issues]]
+id = "nomenclatura"
+severity = "LOW"
+match = 'AP-27|nomencl'
+at = ["src/AppManager.js:29-33", "src/utils.js:17", "src/app.js:13"]
+[[issues]]
+id = "magic-e-codigo-morto"
+severity = "LOW"
+match = 'AP-26|AP-28|magic|morto'
+at = ["src/utils.js:19", "src/AppManager.js:2", "src/AppManager.js:26", "src/AppManager.js:46-54", "src/AppManager.js:108"]
+
+[[traps]]
+match = 'AP-01|sql injection'
+reason = "todas as queries do projeto usam parâmetros (?)"
+
+[phase3]
+removed = ["src/AppManager.js", "src/utils.js"]
+secrets = ["senha_super_secreta_prod_123", "pk_live_"]
+forbidden = ['badCrypto', 'globalCache', '^\s*console\.log\(']
+
+[app]
+install = "npm"
+start = ["npm", "start"]
+port = 3000
+ready = "/"
+
+[[contract]]
+id = "checkout-sucesso"
+method = "POST"
+path = "/api/checkout"
+body = { usr = "Guilherme", eml = "gui@fullcycle.com.br", pwd = "SenhaForte123", c_id = 2, card = "4111222233334444" }
+status = [200, 201]
+has = ["enrollment_id"]
+equals = { msg = "Sucesso" }
+[[contract]]
+id = "checkout-cartao-recusado"
+method = "POST"
+path = "/api/checkout"
+body = { usr = "João", eml = "joao@teste.com", pwd = "SenhaForte123", c_id = 1, card = "5111222233334444" }
+status = [400, 402, 422]
+[[contract]]
+id = "checkout-campos-ausentes"
+method = "POST"
+path = "/api/checkout"
+body = { usr = "Só Nome" }
+status = [400, 422]
+[[contract]]
+id = "checkout-curso-inexistente"
+method = "POST"
+path = "/api/checkout"
+body = { usr = "Bia", eml = "bia@teste.com", pwd = "SenhaForte123", c_id = 999, card = "4111222233334444" }
+status = [404]
+[[contract]]
+id = "relatorio-financeiro"
+method = "GET"
+path = "/api/admin/financial-report"
+status = [200]
+has = ["0.course", "0.revenue", "0.students.0.student", "0.students.0.paid", "1.course"]
+[[contract]]
+id = "usuario-deletar"
+method = "DELETE"
+path = "/api/users/2"
+status = [200, 204, 409]   # 409: a integridade referencial pode impedir a exclusão
+
+[[security]]
+id = "relatorio-exige-token"
+method = "GET"
+path = "/api/admin/financial-report"
+token = false
+status = [401, 403, 404]
+[[security]]
+id = "deletar-exige-token"
+method = "DELETE"
+path = "/api/users/1"
+token = false
+status = [401, 403, 404]
+[[security]]
+id = "json-malformado-sem-stack"
+method = "POST"
+path = "/api/checkout"
+raw = "{quebrado"
+status = [400, 422]
+absent = 'node_modules|SyntaxError'
+[[security]]
+id = "checkout-sem-senha-recusado"
+method = "POST"
+path = "/api/checkout"
+body = { usr = "Caio", eml = "caio@teste.com", c_id = 1, card = "4111222233334444" }
+status = [400, 422]
+[[security]]
+id = "cartao-numerico-nao-derruba"
+method = "POST"
+path = "/api/checkout"
+body = { usr = "Duda", eml = "duda@teste.com", pwd = "SenhaForte123", c_id = 1, card = 4111222233334444 }
+status = [200, 201, 400, 422]
+[[security]]
+id = "processo-continua-vivo"
+method = "GET"
+path = "/api/admin/financial-report"
+status = [200]
