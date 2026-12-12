@@ -263,3 +263,4 @@ Total: 24 achados
 - **Endpoints perigosos:** E1 `GET /api/admin/financial-report` → (a) manter com token; E2 `DELETE /api/users/:id` → (a) manter com token
 - **Escopo do JWT:** não se aplica
 - **Prosseguir com a Fase 3:** sim (2026-12-12)
+- **Ajuste posterior à Fase 3 (2026-12-12):** em C10 e no achado #18, excluir um usuário com matrículas não responde mais 409. Responde 200 e anonimiza nome, email e senha, preservando matrículas e pagamentos. Um usuário já anonimizado responde 404.

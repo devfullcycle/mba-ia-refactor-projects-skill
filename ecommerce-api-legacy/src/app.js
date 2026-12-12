@@ -31,11 +31,12 @@ const { createLogger } = require('./utils/logger');
 function createApp({ db, authService, logger, adminToken, paymentGatewayKey }) {
   const withTransaction = createTransactionRunner(db);
   const users = new UserRepository(db);
+  const enrollments = new EnrollmentRepository(db);
 
   const checkoutService = new CheckoutService({
     users,
     courses: new CourseRepository(db),
-    enrollments: new EnrollmentRepository(db),
+    enrollments,
     payments: new PaymentRepository(db),
     auditLogs: new AuditLogRepository(db),
     authService,
@@ -44,7 +45,7 @@ function createApp({ db, authService, logger, adminToken, paymentGatewayKey }) {
     logger,
   });
   const reportService = new ReportService({ reports: new ReportRepository(db) });
-  const userService = new UserService({ users, withTransaction });
+  const userService = new UserService({ users, enrollments, withTransaction });
 
   const app = express();
   app.use(helmet()); // também remove o X-Powered-By
