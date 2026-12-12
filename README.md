@@ -448,6 +448,16 @@ A skill deve atingir os seguintes mínimos em **todos os 3 projetos**:
 - **Consulte as referências do curso** — revise a documentação oficial da ferramenta escolhida e os materiais das aulas para relembrar a estrutura e anatomia de uma skill.
 ---
 
+## Numeração dos projetos
+
+A skill `refactor-arch` usa esta tabela para decidir onde gravar o relatório da Fase 2 (`reports/` na raiz do repositório). A numeração segue o DESAFIO.MD. Se a pasta do projeto não estiver na tabela, o relatório é gravado como `reports/audit-<nome-da-pasta>.md`.
+
+| Nº | Pasta do projeto | Stack | Relatório |
+|:-:|---|---|---|
+| 1 | `code-smells-project` | Python + Flask | `reports/audit-project-1.md` |
+| 2 | `ecommerce-api-legacy` | Node.js + Express | `reports/audit-project-2.md` |
+| 3 | `task-manager-api` | Python + Flask | `reports/audit-project-3.md` |
+
 ## Análise Manual
 
 Análise feita lendo o código dos três projetos antes de criar a skill. Os problemas foram classificados pela escala de severidade da seção [Definição de Severidades](#definição-de-severidades). Quando um problema se encaixa em mais de uma severidade, adotei a mais alta (pior cenário). A tabela completa de cada projeto, com arquivo/linha e justificativa, está em `docs/analise-manual.md` dentro do projeto.
