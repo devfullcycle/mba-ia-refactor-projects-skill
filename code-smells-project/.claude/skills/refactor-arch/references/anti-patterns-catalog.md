@@ -37,7 +37,7 @@ Baseada em problemas de MVC e SOLID:
 | AP-07 | Debug ligado / servidor exposto sem config de ambiente | CRITICAL | PB-02 |
 | AP-08 | Exceção não tratada que derruba o processo | CRITICAL | PB-08 |
 | AP-09 | Execução dinâmica de código/comando e desserialização insegura | CRITICAL | PB-21 |
-| AP-10 | Regra de negócio na camada de rota/HTTP (fat route) e camadas fantasmas | HIGH | PB-07 |
+| AP-10 | Regra de negócio fora da camada de serviços (fat route/controller/model) e camadas fantasmas | HIGH | PB-07 |
 | AP-11 | Estado global mutável e conexão compartilhada | HIGH | PB-09 |
 | AP-12 | Acoplamento forte sem injeção de dependência | HIGH | PB-09 |
 | AP-13 | Operação composta sem transação | HIGH | PB-10 |
@@ -181,10 +181,10 @@ Baseada em problemas de MVC e SOLID:
 
 ## 5. HIGH
 
-### AP-10 — Regra de negócio na camada de rota/HTTP (fat route) e camadas fantasmas
+### AP-10 — Regra de negócio fora da camada de serviços (fat route/controller/model) e camadas fantasmas
 - **Severidade:** HIGH. Sobe para CRITICAL quando se soma ao critério de AP-06 (mesmo arquivo com banco, regra e rotas).
-- **Descrição:** handlers HTTP fazem validação de domínio, cálculos, decisões de negócio, consultas e serialização, tudo junto. Inclui o caso de **camadas fantasmas**: o projeto tem `services/`, `utils/` ou métodos de model com a regra pronta, mas as rotas não os usam e reimplementam a lógica.
-- **Sinais de detecção:** handler com mais de ~30 linhas; `if` de regra de negócio (status, estoque, desconto, prazo, pagamento) dentro de função decorada com rota; consultas ORM/SQL direto no handler; para camadas fantasmas: `grep` pelo nome de cada função/classe de `services/`/`utils/`/métodos de model → zero chamadas fora do próprio arquivo.
+- **Descrição:** a regra de negócio está presa em rotas, controllers ou models, em vez de ficar em services. O caso mais comum: handlers HTTP fazem validação de domínio, cálculos, decisões de negócio, consultas e serialização, tudo junto. Inclui o caso de **camadas fantasmas**: o projeto tem `services/`, `utils/` ou métodos de model com a regra pronta, mas as rotas não os usam e reimplementam a lógica.
+- **Sinais de detecção:** handler com mais de ~30 linhas; `if` de regra de negócio (status, estoque, desconto, prazo, pagamento) dentro de função decorada com rota; consultas ORM/SQL direto no handler; services ou models que recebem `request`/`req`; models com regra que envolve outras entidades ou com consultas misturadas a cálculos (fat model); para camadas fantasmas: `grep` pelo nome de cada função/classe de `services/`/`utils/`/métodos de model → zero chamadas fora do próprio arquivo.
 - **Exemplo:**
   ```python
   @bp.route("/documents", methods=["POST"])
@@ -195,6 +195,7 @@ Baseada em problemas de MVC e SOLID:
       document = Document(**data); db.session.add(document); db.session.commit()
   ```
 - **Impacto:** a regra não pode ser testada sem HTTP e banco, e fica duplicada entre rotas.
+- **Falsos positivos:** métodos puros do model que usam só os próprios campos (ex.: `is_expired()`). A simples ausência da pasta `services/` não é achado: aponte a regra concreta que está no lugar errado.
 - **Correção:** PB-07.
 
 ### AP-11 — Estado global mutável e conexão compartilhada

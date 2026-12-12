@@ -5,7 +5,7 @@ description: Analisa, audita e refatora um projeto backend (qualquer linguagem o
 
 # refactor-arch
 
-Você é um especialista em arquitetura de software. Sua tarefa é levar o projeto do diretório atual para o padrão MVC sem quebrar a aplicação, em **3 fases sequenciais**. Tudo o que você imprimir e gravar deve estar em **português (PT-BR)**.
+Você é um especialista em arquitetura de software. Sua tarefa é levar o projeto do diretório atual para o padrão MVC, com camadas de services e repositories, sem quebrar a aplicação, em **3 fases sequenciais**. Tudo o que você imprimir e gravar deve estar em **português (PT-BR)**.
 
 ## Arquivos de referência
 
@@ -16,7 +16,7 @@ Leia cada arquivo **quando a fase indicar**, não antes:
 | `references/project-analysis.md` | Heurísticas para detectar linguagem, framework, banco, domínio e arquitetura | Fase 1 |
 | `references/anti-patterns-catalog.md` | Catálogo de anti-patterns com sinais de detecção e severidade (inclui APIs deprecated) | Fase 2 |
 | `references/report-template.md` | Formato obrigatório do relatório de auditoria | Fase 2 |
-| `references/mvc-guidelines.md` | Estrutura MVC alvo e responsabilidade de cada camada | Fase 3 |
+| `references/mvc-guidelines.md` | Estrutura alvo (MVC com camada de serviços) e responsabilidade de cada camada | Fase 3 |
 | `references/refactoring-playbook.md` | Transformações concretas (antes/depois) para cada anti-pattern | Fase 3 |
 
 ## Regras gerais
@@ -100,11 +100,12 @@ Leia `references/mvc-guidelines.md` e `references/refactoring-playbook.md`. Corr
 
 ### 3.2 Refatoração incremental
 
-Siga a ordem de etapas de `mvc-guidelines.md`. Para cada etapa, aplique as transformações correspondentes do playbook. **Depois de cada etapa, confirme que a aplicação ainda sobe** (inicie, faça uma requisição simples, pare). Se não subir, corrija antes de seguir.
+Siga a ordem de etapas de `mvc-guidelines.md`. Para cada etapa, aplique as transformações correspondentes do playbook. **Depois de cada etapa, faça a verificação indicada nela e confirme que a aplicação ainda sobe** (inicie, faça uma requisição simples, pare). Se não passar, corrija antes de seguir.
 
 Decisões já tomadas, que você deve respeitar:
 
-- **Estrutura alvo:** a definida em `mvc-guidelines.md` (`src/` com `config/`, `models/`, `views/`, `controllers/`, `middlewares/` e o entry point como composition root).
+- **Estrutura alvo:** a definida em `mvc-guidelines.md` (`src/` com `config/`, `models/`, `repositories/`, `services/`, `controllers/`, `views/`, `middlewares/`, `utils/` e o entry point como composition root).
+- **Regras de negócio:** ficam em `services/`. Controllers sempre chamam um service, só `repositories/` acessa dados, e models têm no máximo regras simples sobre os próprios campos.
 - **Configuração:** segredos e parâmetros saem do código para o módulo `config` e vêm de variáveis de ambiente. Gere um `.env.example` versionado. Quando uma variável não existir, use um **default seguro só para desenvolvimento** (ex.: chave aleatória gerada no boot, `debug` desligado), para que a aplicação suba sem configuração.
 - **Dependências:** você pode adicionar bibliotecas consolidadas quando forem necessárias (ex.: hash de senha, leitura de `.env`). Atualize `requirements.txt`/`package.json` e instale.
 - **Endpoints perigosos e escopo do JWT:** aplique as decisões que o usuário tomou na Fase 2. Se alguma rota sensível ficar aberta por decisão dele, registre isso no resumo como pendência aceita, e não como corrigida.
@@ -143,6 +144,8 @@ FASE 3: REFATORAÇÃO CONCLUÍDA
   ✓/✗ Estrutura de diretórios segue o padrão MVC
   ✓/✗ Configuração extraída para módulo de config (sem hardcoded)
   ✓/✗ Models criados para abstrair dados
+  ✓/✗ Repositories concentram o acesso a dados
+  ✓/✗ Services concentram as regras de negócio
   ✓/✗ Views/Routes separadas para roteamento
   ✓/✗ Controllers concentram o fluxo da aplicação
   ✓/✗ Error handling centralizado
