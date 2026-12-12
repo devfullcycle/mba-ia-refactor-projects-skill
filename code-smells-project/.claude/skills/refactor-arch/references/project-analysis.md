@@ -134,7 +134,7 @@ Escolha **uma** categoria e justifique em uma linha com evidência.
 |---|---|
 | **A. Monolito sem camadas / God Class** | Um arquivo ou classe concentra pelo menos 3 destes: conexão/schema do banco, SQL ou consultas, regras de negócio, registro de rotas, configuração. Ou: todo o código cabe em ≤ 4 arquivos, sem pastas de camada. |
 | **B. Camadas parciais** | Existem pastas ou arquivos de camada (`models/`, `routes/`, `controllers/`, `services/`, `utils/`), mas **pelo menos uma** destas acontece: rotas contêm regra de negócio ou consultas diretas; uma camada existe mas não é importada/usada; não há config separada; não há tratamento de erro centralizado. |
-| **C. MVC / camadas completas** | Models só lidam com dados, controllers/services têm o fluxo e as regras, rotas só fazem o mapeamento HTTP, config e error handling são centralizados. |
+| **C. MVC / camadas completas** | Models representam as entidades, o acesso a dados está isolado (repositories ou equivalente), services têm as regras de negócio, controllers só validam e delegam, rotas só fazem o mapeamento HTTP, config e error handling são centralizados. |
 
 **Regra importante:** não confie no nome das pastas. Para cada pasta de camada, verifique com busca (`grep`) se os módulos dela são **importados e chamados** por outras camadas. Uma pasta `services/` que ninguém importa não conta como camada.
 

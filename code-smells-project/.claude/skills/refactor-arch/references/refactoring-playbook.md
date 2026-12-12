@@ -11,33 +11,33 @@ Regras para aplicar:
 
 | PB | Transformação | Corrige | Etapa |
 |---|---|---|:-:|
-| PB-01 | Queries parametrizadas | AP-01 | 3 |
+| PB-01 | Queries parametrizadas | AP-01 | 4 |
 | PB-02 | Configuração centralizada via variáveis de ambiente | AP-02, AP-07, AP-23 | 1 |
-| PB-03 | Serialização segura e logs sem dados sensíveis | AP-03 | 3, 5 |
-| PB-04 | Hash de senha forte com bcrypt | AP-04 | 3 |
-| PB-05 | Middleware de autenticação/autorização | AP-05 | 6 |
-| PB-06 | Decompor God Class em camadas MVC | AP-06 | 2–7 |
-| PB-07 | Mover regra de negócio da rota para o model | AP-10 | 3, 4 |
-| PB-08 | Error handler centralizado e respostas padronizadas | AP-08, AP-18, AP-19 | 6 |
-| PB-09 | Injeção de dependência e conexão por request | AP-11, AP-12 | 2, 7 |
-| PB-10 | Transação para operações compostas | AP-13 | 2, 4 |
-| PB-11 | Callbacks → async/await (e guard clauses) | AP-14, AP-08 | 3, 4 |
-| PB-12 | Eliminar N+1 e paginar listagens | AP-15, AP-16 | 3 |
-| PB-13 | Extrair duplicação | AP-17 | 3–5 |
-| PB-14 | Validação de entrada com schema | AP-20 | 4 |
-| PB-15 | Substituir APIs deprecated | AP-21 | 3, 8 |
+| PB-03 | Serialização segura e logs sem dados sensíveis | AP-03 | 5, 7 |
+| PB-04 | Hash de senha forte com bcrypt | AP-04 | 5 |
+| PB-05 | Middleware de autenticação/autorização | AP-05 | 8 |
+| PB-06 | Decompor God Class em camadas MVC | AP-06 | 2–9 |
+| PB-07 | Mover regra de negócio para services | AP-10 | 5, 6 |
+| PB-08 | Error handler centralizado e respostas padronizadas | AP-08, AP-18, AP-19 | 3, 8 |
+| PB-09 | Injeção de dependência e conexão por request | AP-11, AP-12 | 2, 9 |
+| PB-10 | Transação para operações compostas | AP-13 | 2, 5 |
+| PB-11 | Callbacks → async/await (e guard clauses) | AP-14, AP-08 | 4, 5 |
+| PB-12 | Eliminar N+1 e paginar listagens | AP-15, AP-16 | 4 |
+| PB-13 | Extrair duplicação | AP-17 | 4–7 |
+| PB-14 | Validação de entrada com schema | AP-20 | 6 |
+| PB-15 | Substituir APIs deprecated | AP-21 | 4, 10 |
 | PB-16 | Integridade referencial no schema | AP-22 | 2 |
-| PB-17 | Remover código morto, imports e dependências sem uso | AP-24, AP-28 | 8 |
-| PB-18 | Logging no lugar de print/console.log | AP-25 | 7, 8 |
-| PB-19 | Constantes nomeadas | AP-26 | 3, 8 |
-| PB-20 | Renomear e simplificar | AP-27, AP-29 | 8 |
-| PB-21 | Eliminar execução dinâmica de código/comando | AP-09 | 3, 4 |
+| PB-17 | Remover código morto, imports e dependências sem uso | AP-24, AP-28 | 10 |
+| PB-18 | Logging no lugar de print/console.log | AP-25 | 9, 10 |
+| PB-19 | Constantes nomeadas | AP-26 | 3, 5, 10 |
+| PB-20 | Renomear e simplificar | AP-27, AP-29 | 10 |
+| PB-21 | Eliminar execução dinâmica de código/comando | AP-09 | 5 |
 
 ---
 
 ## PB-01 — Queries parametrizadas
 
-- **Corrige:** AP-01 · **Camada:** `models/`
+- **Corrige:** AP-01 · **Camada:** `repositories/`
 - **Passos:**
   1. Troque todo valor interpolado por placeholder (`?` no SQLite, `%s` no psycopg2/pymysql, `$1` no pg) e passe os valores como parâmetros.
   2. Em `LIKE`, monte o curinga no **valor**, não no SQL.
@@ -51,6 +51,7 @@ cursor.execute("SELECT * FROM items WHERE nome LIKE '%" + termo + "%' ORDER BY "
 ```
 **Python — depois**
 ```python
+# src/repositories/item_repository.py
 ORDENACOES_PERMITIDAS = {"nome", "preco", "id"}
 
 row = db.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
@@ -184,7 +185,7 @@ JWT_EXPIRES_MINUTES=60
 
 ## PB-03 — Serialização segura e logs sem dados sensíveis
 
-- **Corrige:** AP-03 · **Camada:** `views/serializers`, `models/` (logs), rota de health
+- **Corrige:** AP-03 · **Camada:** `views/serializers`, `services/` (logs), rota de health
 - **Passos:**
   1. Crie um serializer por entidade em `views/serializers` com **lista explícita** de campos públicos (whitelist). Nunca devolva `SELECT *` ou `__dict__` direto.
   2. Remova `password`/`senha`/hash de todo `to_dict`/`toJSON` e de todas as respostas.
@@ -217,7 +218,7 @@ console.log(`Processando cartão ${cc} na chave ${config.apiKey}`);
 // src/utils/mask.js
 const mascararCartao = (numero) => `**** **** **** ${String(numero).slice(-4)}`;
 
-// src/models/paymentModel.js
+// src/services/paymentService.js
 logger.info('Processando pagamento', { cartao: mascararCartao(cc) });
 ```
 
@@ -228,10 +229,10 @@ logger.info('Processando pagamento', { cartao: mascararCartao(cc) });
 
 ## PB-04 — Hash de senha forte com bcrypt
 
-- **Corrige:** AP-04 · **Camada:** `models/<user>_model`
+- **Corrige:** AP-04 · **Camada:** `services/` (autenticação ou usuário)
 - **Passos:**
   1. Adicione `bcrypt` (Python) / `bcryptjs` (npm, JS puro, sem compilação nativa) às dependências. Se o projeto já usa um hash forte (argon2, scrypt, bcrypt), mantenha-o.
-  2. Crie no model do usuário `definir_senha`/`hashPassword` e `verificar_senha`/`verifyPassword`.
+  2. Crie no service de autenticação (ou de usuário) `gerar_hash`/`hashPassword` e `verificar_senha`/`verifyPassword`.
   3. Criação e atualização de usuário sempre gravam o hash. A senha passa a ser **obrigatória** (sem senha padrão).
   4. Login: busque o usuário pelo email e use a verificação do bcrypt. Erro genérico ("credenciais inválidas") tanto para email inexistente quanto para senha errada.
   5. O seed grava senhas já hasheadas. O banco antigo é apagado e recriado (sem migração).
@@ -244,9 +245,19 @@ def check_password(self, pwd):
 ```
 **Python — depois**
 ```python
+# src/services/auth_service.py
 import bcrypt
 
-class UserModel:
+class AuthService:
+    def __init__(self, users):
+        self._users = users                     # repository injetado
+
+    def login(self, email, senha):
+        user = self._users.buscar_por_email(email)
+        if user is None or not self.verificar_senha(senha, user.senha_hash):
+            raise UnauthorizedError("Credenciais inválidas")
+        return user
+
     @staticmethod
     def gerar_hash(senha: str) -> str:
         return bcrypt.hashpw(senha.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
@@ -263,6 +274,7 @@ const senha = pwd || "changeme";
 ```
 **Node — depois**
 ```js
+// src/services/authService.js
 const bcrypt = require('bcryptjs');
 const BCRYPT_ROUNDS = 12;
 
@@ -300,7 +312,7 @@ return jsonify({"token": "token-" + str(user.id)})
 import hmac
 from functools import wraps
 from flask import current_app, g, request
-from src.middlewares.error_handler import UnauthorizedError
+from src.utils.errors import UnauthorizedError
 
 def _token_da_requisicao():
     cabecalho = request.headers.get("Authorization", "")
@@ -320,9 +332,9 @@ def admin_required(fn):
 @bp.post("/internal/purge")
 @admin_required
 def purge():
-    return jsonify(admin_controller.limpar_dados(get_db())), 200
+    return jsonify(admin.limpar_dados()), 200        # controller → service → repository
 
-# JWT no login (substitui o token previsível)
+# JWT no login (substitui o token previsível): emitido pela view/controller depois que o AuthService autentica
 import jwt
 from datetime import datetime, timedelta, timezone
 
@@ -355,7 +367,7 @@ app.delete('/api/users/:id', (req, res) => { db.run("DELETE FROM users WHERE id 
 // src/middlewares/auth.js
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
-const { UnauthorizedError } = require('./errorHandler');
+const { UnauthorizedError } = require('../utils/errors');
 
 const sha256 = (v) => crypto.createHash('sha256').update(v).digest();   // só para comparar tokens, não para senhas
 
@@ -393,7 +405,10 @@ const loginRequired = (settings) => (req, res, next) => {
 module.exports = { adminRequired, loginRequired, gerarToken, verificarToken };
 
 // src/views/routes.js
-router.delete('/api/users/:id', adminRequired(settings), asyncHandler(userController.remove));
+router.delete('/api/users/:id', adminRequired(settings), asyncHandler(async (req, res) => {
+  await users.remove(req.params.id);
+  res.status(200).json({ message: 'Usuário removido' });
+}));
 ```
 
 - **Contrato:** rotas protegidas passam a exigir `Authorization: Bearer <ADMIN_TOKEN>` (401 sem ele); formato do token de login muda; rotas removidas deixam de existir (listar cada uma).
@@ -403,12 +418,12 @@ router.delete('/api/users/:id', adminRequired(settings), asyncHandler(userContro
 
 ## PB-06 — Decompor God Class em camadas MVC
 
-- **Corrige:** AP-06 · **Camada:** todas (etapas 2–7)
+- **Corrige:** AP-06 · **Camada:** todas (etapas 2–9)
 - **Passos:**
   1. Faça um inventário do arquivo/classe: para cada função/bloco, anote a responsabilidade (config, conexão/schema, seed, SQL de entidade X, regra de negócio, rota, serialização).
   2. Mapeie cada item para o destino em `mvc-guidelines.md` (seção 3).
-  3. Extraia na ordem das etapas: config → banco/seed → models por entidade → controllers por caso de uso → `views/routes` + serializers → middlewares → composition root.
-  4. Depois que tudo estiver extraído e o boot passar, apague o arquivo original (etapa 8).
+  3. Extraia na ordem das etapas: config → banco/seed → models → repositories → services → controllers (por entidade) → `views/routes` + serializers → middlewares → composition root.
+  4. Depois que tudo estiver extraído e o boot passar, apague o arquivo original (etapa 10).
 
 **Python — antes** (`models.py` com 4 domínios, SQL e regras)
 ```python
@@ -429,11 +444,14 @@ def relatorio_mensal():
 ```
 **Python — depois**
 ```
-src/models/item_model.py     → ItemModel.buscar(), .baixar_estoque()        (SQL + regra de estoque)
-src/models/order_model.py      → OrderModel.calcular_total(), .criar()          (SQL + regra de total)
-src/models/relatorio_model.py   → RelatorioModel.mensal(), .desconto_por_faixa()   (agregação + faixas)
-src/controllers/order_controller.py → criar_order(db, dados): valida, abre transação, chama models
-src/views/routes.py             → POST /orders → order_controller.criar_order
+src/models/{item,order}_model.py           → entidades Item e Order, STATUS_VALIDOS
+src/repositories/item_repository.py        → ItemRepository.buscar(), .baixar_estoque()       (SQL)
+src/repositories/order_repository.py       → OrderRepository.inserir(), .inserir_linha()      (SQL)
+src/repositories/relatorio_repository.py   → RelatorioRepository.totais_do_mes()              (SQL agregado)
+src/services/order_service.py              → OrderService.criar(): estoque, total, transação  (regras)
+src/services/relatorio_service.py          → RelatorioService.mensal(): faixas de desconto    (regras)
+src/controllers/order_controller.py        → criar(dados): valida e chama o service
+src/views/routes.py                        → POST /orders → order_controller.criar
 ```
 
 **Node — antes**
@@ -450,13 +468,14 @@ class MainService {
 **Node — depois**
 ```
 src/config/database.js          → createDatabase(settings): conexão, schema, seed
-src/models/userModel.js         → create(), findByEmail(), remove()
-src/models/reservationModel.js   → create(), listByEvent()
-src/models/paymentModel.js      → autorizar(valor) (regra), create()
-src/controllers/bookingController.js → booking(dados): valida, transação, chama models
-src/controllers/reportController.js   → financialReport()
+src/models/paymentModel.js      → PAYMENT_STATUS
+src/repositories/{user,reservation,payment}Repository.js → create(), findByEmail(), remove()...  (SQL)
+src/services/bookingService.js  → book(dados): regras + transação
+src/services/paymentService.js  → autorizar(valor)
+src/services/reportService.js   → financialReport()
+src/controllers/bookingController.js, reportController.js → validam e chamam o service
 src/views/routes.js             → mapeia as rotas para os controllers
-src/app.js                      → createApp(db) + listen
+src/app.js                      → injeta repositories → services → controllers + listen
 ```
 
 - **Contrato:** sem mudança (as rotas são as mesmas).
@@ -464,13 +483,13 @@ src/app.js                      → createApp(db) + listen
 
 ---
 
-## PB-07 — Mover regra de negócio da rota para o model
+## PB-07 — Mover regra de negócio para services
 
-- **Corrige:** AP-10 · **Camada:** regra → `models/`; fluxo → `controllers/`; HTTP → `views/routes`
+- **Corrige:** AP-10 · **Camada:** regra e caso de uso → `services/`; consulta → `repositories/`; validação → `controllers/`; HTTP → `views/routes`
 - **Passos:**
-  1. Identifique, em cada handler, o que é regra de domínio (cálculos, decisões, estados, prazos).
-  2. Crie (ou **reaproveite**, se já existir sem uso) um método no model da entidade para cada regra.
-  3. Mova o fluxo (validar → chamar models → montar retorno) para uma função do controller.
+  1. Identifique, em cada handler, controller ou model, o que é regra de domínio (cálculos, decisões, estados, prazos).
+  2. Mova cada regra para um método do service da entidade. Exceção: regra simples, que usa só os campos da própria entidade, fica (ou é **reaproveitada**, se já existir sem uso) como método puro do model.
+  3. Mova as consultas para o repository. O controller fica só com: validar a entrada → chamar o service → devolver o resultado.
   4. O handler em `views/routes` fica com: extrair dados da requisição → chamar o controller → serializar → responder.
   5. Camadas fantasmas: apague as cópias da regra espalhadas nas rotas e use o método existente.
 
@@ -488,27 +507,46 @@ def get_document(document_id):
 ```
 **Python — depois**
 ```python
-# src/models/document_model.py  (regra no model, reaproveitando is_expired)
+# src/models/document_model.py  (regra simples, reaproveitando is_expired)
 class Document(db.Model):
-    def is_expired(self, agora=None):
-        agora = agora or utc_agora()
+    def is_expired(self, agora):
         return bool(self.expires_at and self.expires_at < agora and self.status not in STATUS_FINAIS)
 
+# src/repositories/document_repository.py
+class DocumentRepository:
+    def __init__(self, session):
+        self._session = session
+
+    def buscar(self, document_id):
+        return self._session.get(Document, document_id)
+
+# src/services/document_service.py
+class DocumentService:
+    def __init__(self, documents):
+        self._documents = documents
+
+    def obter(self, document_id):
+        document = self._documents.buscar(document_id)
+        if document is None:
+            raise NotFoundError("Documento não encontrado")
+        return document
+
 # src/controllers/document_controller.py
-def obter_document(document_id):
-    document = db.session.get(Document, document_id)
-    if document is None:
-        raise NotFoundError("Documento não encontrado")
-    return document
+class DocumentController:
+    def __init__(self, service):
+        self._service = service
+
+    def obter(self, document_id):
+        return self._service.obter(document_id)
 
 # src/views/routes.py
 @bp.get("/documents/<int:document_id>")
 def get_document(document_id):
-    return jsonify(serializers.document(document_controller.obter_document(document_id))), 200
+    return jsonify(serializers.document(documents.obter(document_id))), 200
 
 # src/views/serializers.py
 def document(t):
-    return {**_campos_document(t), "expired": t.is_expired()}
+    return {**_campos_document(t), "expired": t.is_expired(utc_agora())}
 ```
 
 **Node — antes**
@@ -522,33 +560,45 @@ app.post('/api/booking', (req, res) => {
 ```js
 // src/models/paymentModel.js
 const PAYMENT_STATUS = Object.freeze({ APPROVED: 'APPROVED', REJECTED: 'REJECTED' });
+
+// src/services/paymentService.js
 const LIMITE_APROVACAO = 1000;
 
-class PaymentModel {
-  constructor(db) { this.db = db; }
+class PaymentService {
   autorizar(valor) {
     return valor <= LIMITE_APROVACAO ? PAYMENT_STATUS.APPROVED : PAYMENT_STATUS.REJECTED;
   }
 }
 
+// src/services/bookingService.js
+class BookingService {
+  constructor({ payments, reservations, withTransaction }) {
+    Object.assign(this, { payments, reservations, withTransaction });
+  }
+  async book(dados) {
+    const status = this.payments.autorizar(dados.valor);
+    /* transação com os INSERTs via repositories (PB-10) */
+    return { status };
+  }
+}
+
 // src/controllers/bookingController.js
-async function booking({ db, models }, dados) {
-  const status = models.payment.autorizar(dados.valor);
-  /* transação com os INSERTs (PB-10) */
-  return { status };
+class BookingController {
+  constructor(service) { this.service = service; }
+  create(dados) { return this.service.book(validar(bookingSchema, dados)); }
 }
 ```
 
 - **Contrato:** sem mudança.
-- **Verificação:** handlers em `views/routes` têm poucas linhas e nenhum `if` de regra de negócio; cada regra existe em um único método de model.
+- **Verificação:** handlers em `views/routes` têm poucas linhas e nenhum `if` de regra de negócio; controllers só chamam services; cada regra existe em um único método de service (ou do model, se for simples); services podem ser testados sem banco e sem HTTP.
 
 ---
 
 ## PB-08 — Error handler centralizado e respostas padronizadas
 
-- **Corrige:** AP-08, AP-18, AP-19 · **Camada:** `middlewares/error_handler`
+- **Corrige:** AP-08, AP-18, AP-19 · **Camada:** `utils/errors` (exceções) e `middlewares/error_handler` (conversão em HTTP)
 - **Passos:**
-  1. Crie a hierarquia de exceções de domínio (`AppError` com `status`; subclasses `ValidationError` 400, `UnauthorizedError` 401, `NotFoundError` 404, `ConflictError` 409, `BusinessRuleError` 422, ou os status que o projeto já usava).
+  1. Crie em `utils/errors` a hierarquia de exceções de domínio (`AppError` com `status`; subclasses `ValidationError` 400, `UnauthorizedError` 401, `NotFoundError` 404, `ConflictError` 409, `BusinessRuleError` 422, ou os status que o projeto já usava).
   2. Registre um handler global: `AppError` → status + mensagem no formato do projeto; qualquer outra exceção → 500 genérico, com detalhes **só no log**.
   3. Remova os `try/except Exception` e `except:` de cada handler, que passam a só lançar exceções.
   4. Node: envolva handlers `async` com `asyncHandler` (Express 4 não captura rejeições), registre o middleware de erro **por último**, e trate `err` de todo callback restante.
@@ -570,13 +620,7 @@ except:
 ```
 **Python — depois**
 ```python
-# src/middlewares/error_handler.py
-import logging
-from flask import jsonify
-from werkzeug.exceptions import HTTPException
-
-logger = logging.getLogger(__name__)
-
+# src/utils/errors.py
 class AppError(Exception):
     status = 500
     def __init__(self, mensagem, detalhes=None):
@@ -588,6 +632,14 @@ class UnauthorizedError(AppError): status = 401
 class NotFoundError(AppError): status = 404
 class ConflictError(AppError): status = 409
 class BusinessRuleError(AppError): status = 422
+
+# src/middlewares/error_handler.py
+import logging
+from flask import jsonify
+from werkzeug.exceptions import HTTPException
+from src.utils.errors import AppError
+
+logger = logging.getLogger(__name__)
 
 def register_error_handlers(app, chave_erro="erro"):
     @app.errorhandler(AppError)
@@ -616,9 +668,7 @@ app.delete('/api/users/:id', (req, res) => { db.run(sql, [id], (err) => {}); res
 ```
 **Node — depois**
 ```js
-// src/middlewares/errorHandler.js
-const logger = require('../utils/logger');
-
+// src/utils/errors.js
 class AppError extends Error {
   constructor(message, status = 500, details) { super(message); this.status = status; this.details = details; }
 }
@@ -627,6 +677,12 @@ class UnauthorizedError extends AppError { constructor(m) { super(m, 401); } }
 class NotFoundError extends AppError { constructor(m) { super(m, 404); } }
 class ConflictError extends AppError { constructor(m) { super(m, 409); } }
 class BusinessRuleError extends AppError { constructor(m) { super(m, 422); } }
+
+module.exports = { AppError, ValidationError, UnauthorizedError, NotFoundError, ConflictError, BusinessRuleError };
+
+// src/middlewares/errorHandler.js
+const logger = require('../utils/logger');
+const { AppError } = require('../utils/errors');
 
 const asyncHandler = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
@@ -640,14 +696,22 @@ function errorHandler(err, req, res, next) {   // registrado por último
   return res.status(500).json({ error: 'Erro interno do servidor' });
 }
 
-module.exports = { AppError, ValidationError, UnauthorizedError, NotFoundError, ConflictError, BusinessRuleError, asyncHandler, errorHandler };
+module.exports = { asyncHandler, errorHandler };
 
-// src/controllers/userController.js
-async function remove(req, res) {
-  const { changes } = await models.user.remove(req.params.id);   // erro do banco → rejeição → errorHandler
-  if (changes === 0) throw new NotFoundError('Usuário não encontrado');
-  res.status(200).json({ message: 'Usuário removido' });
+// src/services/userService.js
+class UserService {
+  constructor({ users }) { this.users = users; }
+  async remove(id) {
+    const { changes } = await this.users.remove(id);   // erro do banco → rejeição → errorHandler
+    if (changes === 0) throw new NotFoundError('Usuário não encontrado');
+  }
 }
+
+// src/views/routes.js
+router.delete('/api/users/:id', asyncHandler(async (req, res) => {
+  await users.remove(req.params.id);                   // controller → service
+  res.status(200).json({ message: 'Usuário removido' });
+}));
 ```
 
 - **Contrato:** respostas de erro passam a ter formato único; rotas que respondiam texto puro passam a JSON; status corrigidos (listar cada um).
@@ -657,12 +721,12 @@ async function remove(req, res) {
 
 ## PB-09 — Injeção de dependência e conexão por request
 
-- **Corrige:** AP-11, AP-12 · **Camada:** `config/database`, `src/app` (composition root), construtores dos models
+- **Corrige:** AP-11, AP-12 · **Camada:** `config/database`, `src/app` (composition root), construtores de repositories, services e controllers
 - **Passos:**
   1. Remova conexões, caches e contadores globais de módulo.
   2. Python + driver puro: conexão por request com `flask.g` e `teardown_appcontext`. Python + Flask-SQLAlchemy: `db = SQLAlchemy()` em `config/database`, `db.init_app(app)` no composition root.
-  3. Node: crie a conexão no composition root e passe-a aos models/controllers (factory ou construtor).
-  4. Models e integrações recebem dependências pelo construtor/parâmetro (`ItemModel(db)`, `EmailModel(smtp_client, settings)`).
+  3. Node: crie a conexão no composition root e passe-a aos repositories.
+  4. Injete pelo construtor, em cadeia: `ItemRepository(get_db)` → `ItemService(items, transacao)` → `ItemController(service)`. Integrações: `EmailService(smtp_client, settings)`.
   5. Estado realmente necessário (ex.: cache) vira objeto criado no composition root e injetado. Estado sem uso é apagado.
 
 **Python — antes**
@@ -713,29 +777,27 @@ module.exports = { cache, counter, saveToCache };
 // src/app.js (composition root)
 async function bootstrap() {
   const db = await createDatabase(settings);
-  const models = {
-    user: new UserModel(db),
-    event: new EventModel(db),
-    payment: new PaymentModel(db),
-  };
-  const app = createApp({ db, models, settings });
+  const repositories = { users: new UserRepository(db), payments: new PaymentRepository(db) };
+  const withTransaction = createTransactionRunner(db);              // PB-10
+  const userService = new UserService({ ...repositories, withTransaction });
+  const app = createApp({ users: new UserController(userService), settings });
   app.listen(settings.port, settings.host);
 }
 // estado global sem leitores é removido; se for necessário, vira objeto criado aqui e injetado
 ```
 
 - **Contrato:** sem mudança.
-- **Verificação:** sem `global` em funções, sem `check_same_thread=False`, sem variáveis de módulo mutáveis exportadas; models podem ser instanciados com um banco de teste.
+- **Verificação:** sem `global` em funções, sem `check_same_thread=False`, sem variáveis de módulo mutáveis exportadas; services podem ser instanciados com repositories falsos, e repositories com um banco de teste.
 
 ---
 
 ## PB-10 — Transação para operações compostas
 
-- **Corrige:** AP-13 · **Camada:** helper em `config/database`; uso no `controllers/`
+- **Corrige:** AP-13 · **Camada:** helper em `config/database`; uso em `services/`
 - **Passos:**
   1. Crie um helper de transação (`commit` no sucesso, `rollback` em qualquer erro, relançando a exceção).
-  2. No controller, envolva todas as escritas do caso de uso no helper.
-  3. Models não fazem `commit` sozinhos dentro de operações compostas.
+  2. No service, envolva todas as escritas do caso de uso no helper.
+  3. Repositories nunca fazem `commit`. Toda escrita, mesmo simples, é confirmada pelo service.
   4. Node + `sqlite3` com conexão única: serialize as transações com uma fila, para que duas requisições não intercalem `BEGIN`/`COMMIT`. Escritas avulsas na mesma conexão também passam pela fila.
 
 **Python — antes**
@@ -753,22 +815,33 @@ get_db().commit()
 from contextlib import contextmanager
 
 @contextmanager
-def transacao(db):
+def transacao():
+    db = get_db()
     try:
-        yield db
+        yield
         db.commit()
     except Exception:
         db.rollback()
         raise
 
-# src/controllers/order_controller.py
-def criar_order(db, dados):
-    dados = validar(OrderSchema(), dados)
-    with transacao(db):
-        order = OrderModel(db).criar(dados["user_id"], dados["itens"])  # baixa estoque + itens
-    return order
+# src/services/order_service.py
+class OrderService:
+    def __init__(self, orders, items, transacao):
+        self._orders, self._items, self._transacao = orders, items, transacao
 
-# Flask-SQLAlchemy: try: ...; db.session.commit() / except: db.session.rollback(); raise
+    def criar(self, user_id, linhas):
+        with self._transacao():
+            total = 0
+            for linha in linhas:
+                item = self._items.buscar(linha["item_id"])
+                if item is None:
+                    raise NotFoundError("Item não encontrado")
+                if not self._items.baixar_estoque(item.id, linha["quantidade"]):
+                    raise BusinessRuleError("Estoque insuficiente")
+                total += item.preco * linha["quantidade"]
+            return self._orders.inserir(user_id, total, linhas)
+
+# Flask-SQLAlchemy: o mesmo helper, usando db.session.commit() e db.session.rollback()
 ```
 
 **Node — antes**
@@ -780,7 +853,7 @@ db.run("INSERT INTO reservations ...", [uid, cid], function (err) {
 **Node — depois**
 ```js
 // src/config/database.js
-// Criado uma vez no composition root e injetado nos controllers (a fila não é estado global de módulo).
+// Criado uma vez no composition root e injetado nos services (a fila não é estado global de módulo).
 function createTransactionRunner(db) {
   let fila = Promise.resolve();
   return function withTransaction(trabalho) {
@@ -800,12 +873,12 @@ function createTransactionRunner(db) {
   };
 }
 
-// src/controllers/bookingController.js
-const resultado = await withTransaction(async () => {
-  const userId = await models.user.create(dadosUsuario);
-  const reservationId = await models.reservation.create(userId, evento.id);
-  await models.payment.create(reservationId, evento.price, status);
-  await models.audit.log(`Booking evento ${evento.id} por ${userId}`);
+// src/services/bookingService.js (dentro de book())
+return this.withTransaction(async () => {
+  const userId = await this.users.create(dadosUser);
+  const reservationId = await this.reservations.create(userId, evento.id);
+  await this.payments.create(reservationId, evento.price, status);
+  await this.audit.log(`Reserva do evento ${evento.id} por ${userId}`);
   return { reservationId };
 });
 ```
@@ -817,7 +890,7 @@ const resultado = await withTransaction(async () => {
 
 ## PB-11 — Callbacks → async/await (e guard clauses)
 
-- **Corrige:** AP-14, AP-08 · **Camada:** `config/database` (wrapper), `models/`, `controllers/`
+- **Corrige:** AP-14, AP-08 · **Camada:** `config/database` (wrapper), `repositories/`, `services/`
 - **Passos:**
   1. Node + `sqlite3`: crie um wrapper com Promises para `run`/`get`/`all` em `config/database`.
   2. Reescreva cada cadeia de callbacks como sequência de `await`. Laços com contador manual viram `for...of` com `await` ou `Promise.all`.
@@ -849,10 +922,10 @@ function promisify(raw) {
   };
 }
 
-// src/controllers/bookingController.js
-const evento = await models.event.findById(dados.eventoId);
+// src/services/bookingService.js
+const evento = await this.events.findById(dados.eventoId);
 if (!evento) throw new NotFoundError('Evento não encontrado');
-const user = (await models.user.findByEmail(dados.email)) ?? (await models.user.create(dados));
+const user = (await this.users.findByEmail(dados.email)) ?? (await this.users.create(dados));
 ```
 
 **Python — antes**
@@ -867,13 +940,13 @@ def atualizar(document_id, data):
 ```
 **Python — depois**
 ```python
-def atualizar(document_id, dados):
-    document = db.session.get(Document, document_id)
-    if document is None:
-        raise NotFoundError("Documento não encontrado")
-    dados = validar(DocumentUpdateSchema(), dados)     # status inválido → ValidationError
-    document.aplicar_alteracoes(dados)                 # regra no model
-    db.session.commit()
+# src/services/document_service.py — dados já validados no controller (status inválido → 400)
+def atualizar(self, document_id, dados):
+    with self._transacao():
+        document = self.obter(document_id)          # inexistente → NotFoundError
+        if "status" in dados:
+            self._validar_transicao(document, dados["status"])   # regra de negócio
+            document.status = dados["status"]
     return document
 ```
 
@@ -884,7 +957,7 @@ def atualizar(document_id, dados):
 
 ## PB-12 — Eliminar N+1 e paginar listagens
 
-- **Corrige:** AP-15, AP-16 · **Camada:** `models/`
+- **Corrige:** AP-15, AP-16 · **Camada:** `repositories/` (consultas); agregações com regra → `services/`
 - **Passos:**
   1. Substitua "consulta por item" por `JOIN` (SQL) ou eager loading (`joinedload`/`selectinload` no SQLAlchemy; `include`/`populate` em ORMs JS).
   2. Várias contagens viram uma consulta agregada com `GROUP BY`/`CASE`.
@@ -905,6 +978,7 @@ for t in documents:
 ```
 **Python — depois**
 ```python
+# src/repositories/order_repository.py
 SQL_ORDERS = """
     SELECT p.id, p.user_id, p.status, p.total, p.criado_em,
            i.item_id, i.quantidade, i.preco_unitario, pr.nome AS item_nome
@@ -916,7 +990,7 @@ SQL_ORDERS = """
 
 def listar(self):
     orders = {}
-    for row in self.db.execute(SQL_ORDERS):
+    for row in self._get_db().execute(SQL_ORDERS):
         order = orders.setdefault(row["id"], {**_cabecalho(row), "itens": []})
         if row["item_id"] is not None:
             order["itens"].append(_item(row))
@@ -945,6 +1019,7 @@ db.all("SELECT * FROM events", [], (err, events) => {
 ```
 **Node — depois**
 ```js
+// src/repositories/reportRepository.js
 const SQL_RELATORIO = `
   SELECT c.id AS event_id, c.title, u.name AS guest, p.amount, p.status
   FROM events c
@@ -953,8 +1028,11 @@ const SQL_RELATORIO = `
   LEFT JOIN payments p ON p.reservation_id = e.id
   ORDER BY c.id`;
 
-async function financialReport(db) {
-  const linhas = await db.all(SQL_RELATORIO);
+const linhasDoRelatorio = (db) => db.all(SQL_RELATORIO);
+
+// src/services/reportService.js — a regra do que conta como receita fica no service
+async function financialReport(reports) {
+  const linhas = await reports.linhasDoRelatorio();
   const porEvento = new Map();
   for (const l of linhas) {
     const evento = porEvento.get(l.event_id) ?? { event: l.title, revenue: 0, guests: [] };
@@ -975,7 +1053,7 @@ async function financialReport(db) {
 
 ## PB-13 — Extrair duplicação
 
-- **Corrige:** AP-17 · **Camada:** onde a lógica pertence (regra → model; validação → schema no controller; formato → serializer; função pura → `utils/`)
+- **Corrige:** AP-17 · **Camada:** onde a lógica pertence (regra → service; consulta → repository; validação → schema no controller; formato → serializer; função pura → `utils/`)
 - **Passos:**
   1. Agrupe as cópias e escolha a versão **correta** (se divergirem, a mais restritiva, e registre a diferença).
   2. Extraia para um único lugar, na camada certa.
@@ -995,7 +1073,7 @@ def listar(self, user_id=None):
     sql, params = SQL_ORDERS, ()
     if user_id is not None:
         sql, params = SQL_ORDERS.replace("ORDER BY", "WHERE p.user_id = ? ORDER BY"), (user_id,)
-    return self._montar(self.db.execute(sql, params))
+    return self._montar(self._get_db().execute(sql, params))
 ```
 
 **Node — antes**
@@ -1025,7 +1103,7 @@ res.json(rows.map(serializers.user));
   1. Para cada rota que lê corpo/query, defina um schema com presença, tipo, faixa e formato.
   2. No controller, valide antes de qualquer outra coisa. Falha → `ValidationError` (400) com os detalhes.
   3. Trate corpo ausente (`None`/`undefined`) como objeto vazio, para que a resposta seja 400 e não 500.
-  4. Regras de faixa de negócio (ex.: quantidade ≥ 1) também ficam no schema, e o model as reforça.
+  4. Regras de faixa de negócio (ex.: quantidade ≥ 1) também ficam no schema, e o service as reforça.
   5. Use limites compatíveis com os payloads reais do projeto (`api.http`, README). Validação mais restritiva que quebre esses payloads entra em "Mudanças de contrato".
 
 **Python — antes**
@@ -1038,7 +1116,7 @@ quantidade = item["quantidade"]       # negativa aumenta o estoque
 ```python
 # src/controllers/schemas.py
 from marshmallow import Schema, fields, validate, ValidationError as SchemaError
-from src.middlewares.error_handler import ValidationError
+from src.utils.errors import ValidationError
 
 class OrderItemSchema(Schema):
     item_id = fields.Int(required=True, strict=True)
@@ -1059,9 +1137,9 @@ def validar(schema, dados):
         raise ValidationError("Dados inválidos", detalhes=e.messages)
 
 # src/controllers/auth_controller.py
-def login(db, dados):
+def login(self, dados):
     dados = validar(LoginSchema(), dados)
-    ...
+    return self._service.login(dados["email"], dados["senha"])
 ```
 
 **Node — antes**
@@ -1072,7 +1150,7 @@ const { nm, ml, pwd, ev_id } = req.body;   // tudo opcional, sem tipo
 ```js
 // src/controllers/schemas.js
 const { z } = require('zod');
-const { ValidationError } = require('../middlewares/errorHandler');
+const { ValidationError } = require('../utils/errors');
 
 const bookingSchema = z.object({
   nm: z.string().trim().min(1),
@@ -1188,9 +1266,9 @@ await db.run(`CREATE TABLE payments (
   status TEXT NOT NULL
 )`);
 
-// src/controllers/userController.js
+// src/services/userService.js
 try {
-  await models.user.remove(id);
+  await this.users.remove(id);
 } catch (err) {
   if (err.code === 'SQLITE_CONSTRAINT') throw new ConflictError('Usuário possui reservas/pagamentos vinculados');
   throw err;
@@ -1204,7 +1282,7 @@ try {
 
 ## PB-17 — Remover código morto, imports e dependências sem uso
 
-- **Corrige:** AP-24, AP-28 · **Camada:** todas · **Etapa:** 8
+- **Corrige:** AP-24, AP-28 · **Camada:** todas · **Etapa:** 10
 - **Passos:**
   1. Para cada import/require, confirme o uso no arquivo e remova os não usados.
   2. Para cada função/variável/export, `grep` pelo nome no projeto e remova o que não tem chamadas (depois de confirmar que não é rota nem entry point).
@@ -1266,7 +1344,7 @@ print("Tentativa de login: " + email)
 # src/app.py
 logging.basicConfig(level=settings.LOG_LEVEL, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
-# src/controllers/order_controller.py
+# src/services/order_service.py
 logger = logging.getLogger(__name__)
 logger.info("Order criado", extra={"order_id": order_id})
 logger.info("Tentativa de login")          # sem o email
@@ -1303,10 +1381,10 @@ logger.info('Servidor iniciado', { port: settings.port });
 
 ## PB-19 — Constantes nomeadas
 
-- **Corrige:** AP-26 · **Camada:** constantes de domínio → no model da entidade; parâmetros de ambiente → `config/settings`
+- **Corrige:** AP-26 · **Camada:** constantes da entidade → `models/`; parâmetros de regra → `services/`; parâmetros de ambiente → `config/settings`
 - **Passos:**
   1. Liste os literais com significado (limites, faixas, status, categorias, versões).
-  2. Constantes de domínio (status válidos, faixas de desconto, limites de prioridade) ficam no model da entidade. Valores que mudam por ambiente vão para `settings`.
+  2. Constantes que descrevem a entidade (status válidos, limites de um campo) ficam no model. Parâmetros de uma regra de negócio (faixas de desconto, limite de aprovação) ficam no service que a implementa. Valores que mudam por ambiente vão para `settings`.
   3. Se o projeto já tinha as constantes sem uso (ex.: em `utils/helpers`), **mova e reaproveite**, em vez de criar outras.
   4. Substitua todos os literais pelas constantes.
 
@@ -1320,13 +1398,13 @@ if status not in ["open", "closed", "archived"]: ...
 ```
 **Python — depois**
 ```python
-# src/models/order_model.py
+# src/services/order_service.py
 FAIXAS_DESCONTO = ((500, 0.15), (100, 0.05))   # (quantidade mínima, desconto)
 
 def desconto_por_quantidade(quantidade):
     return next((taxa for minimo, taxa in FAIXAS_DESCONTO if quantidade > minimo), 0.0)
 
-# no mesmo model
+# src/models/order_model.py
 STATUS_VALIDOS = ("open", "closed", "archived")
 ```
 
@@ -1348,7 +1426,7 @@ const status = valor <= LIMITE_APROVACAO ? PAYMENT_STATUS.APPROVED : PAYMENT_STA
 
 ## PB-20 — Renomear e simplificar
 
-- **Corrige:** AP-27, AP-29 · **Camada:** todas · **Etapa:** 8
+- **Corrige:** AP-27, AP-29 · **Camada:** todas · **Etapa:** 10
 - **Passos:**
   1. Renomeie variáveis, funções e classes **internas** para nomes que descrevam o propósito.
   2. **Campos do contrato da API** (corpo da requisição/resposta) mantêm o nome original. Faça o mapeamento na borda (controller/serializer), a menos que a mudança esteja aprovada.
@@ -1393,7 +1471,7 @@ function registrarReserva(dados) { /* ... */ }
 
 ## PB-21 — Eliminar execução dinâmica de código/comando
 
-- **Corrige:** AP-09 · **Camada:** `models/`, `controllers/`
+- **Corrige:** AP-09 · **Camada:** `services/`
 - **Passos:**
   1. `eval`/`exec`/`new Function` com entrada externa: substitua por um parser específico (`json.loads`/`JSON.parse`, `ast.literal_eval` para literais) ou por um mapa de operações permitidas.
   2. Shell: troque `os.system`/`shell=True`/`child_process.exec` por chamadas com **lista de argumentos** (`subprocess.run([...])`, `execFile`) e valide os argumentos.

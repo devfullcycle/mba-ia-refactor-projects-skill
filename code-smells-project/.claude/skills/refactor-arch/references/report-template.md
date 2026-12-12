@@ -152,7 +152,7 @@ Omita as linhas que não se aplicarem. Se não houver nenhuma decisão, omita o 
 - **Arquivo:** `data.py:15, 33-36, 60-62`; `search.py:12-20`
 - **Descrição:** As queries são montadas concatenando valores da requisição. Na função de login (`data.py:60-62`), o email entra direto na string SQL.
 - **Impacto:** `email = "' OR 1=1 --"` contorna o login; a busca por nome permite ler ou apagar qualquer tabela.
-- **Recomendação:** Usar queries parametrizadas (`?`) em todos os acessos, concentrados nos models em `src/models/` (PB-01).
+- **Recomendação:** Usar queries parametrizadas (`?`) em todos os acessos, concentrados em `src/repositories/` (PB-01).
 ```
 
 ## 5. Checklist antes de gravar
