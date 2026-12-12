@@ -32,15 +32,15 @@ RESULTS = HERE / "results"
 PROJECTS = ["code-smells-project", "ecommerce-api-legacy", "task-manager-api"]
 DEFAULT_SKILL = ROOT / "code-smells-project/.claude/skills/refactor-arch"
 LEGACY_REF = "6d1ce62"      # commit inicial: os três projetos antes de qualquer refatoração
-REFACTORED_REF = "68b452b"  # projetos 1 e 2 já refatorados, usados pelo selftest
+REFACTORED_REF = "e59e152"  # os três projetos já refatorados, usados pelo selftest
 TOKEN_MIN_HOURS = 1.5
 
 ANSWER = """Minhas decisões:
 1. Endpoints perigosos: (a) manter e proteger com token de admin, para todos os listados.
-2. Escopo do JWT: nenhuma rota.
+2. Escopo do JWT: todas as rotas listadas, se houver.
 3. s"""
-NUDGE = ("Minhas decisões já valem para todos os itens: (a) para todos os endpoints perigosos e nenhuma rota no "
-         "escopo do JWT. Prossiga com a Fase 3 até o fim, incluindo a validação e o resumo.")
+NUDGE = ("Minhas decisões já valem para todos os itens: (a) para todos os endpoints perigosos e JWT em "
+         "todas as rotas listadas no escopo. Prossiga com a Fase 3 até o fim, incluindo a validação e o resumo.")
 
 
 # ---------------------------------------------------------------- arquivos
@@ -403,8 +403,6 @@ def cmd_selftest(opts):
     for name in opts.cases or PROJECTS:
         case = load_case(name)
         for ref, refactored in ((LEGACY_REF, False), (REFACTORED_REF, True)):
-            if refactored and name == "task-manager-api":
-                continue  # ainda não há versão refatorada commitada
             print(f"{name} @ {ref} ({'refatorado' if refactored else 'legado'})", flush=True)
             with tempfile.TemporaryDirectory() as tmp:
                 export(ref, name, tmp)
