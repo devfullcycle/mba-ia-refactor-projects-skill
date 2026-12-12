@@ -4,7 +4,7 @@
 **Domínio:** Task Manager (tasks, usuários, categorias, relatórios)
 **Arquitetura atual:** separação parcial em `models/`, `routes/` (blueprints), `services/` e `utils/`. Na prática, as rotas concentram validação, regra de negócio, consultas e serialização. `services/` e `utils/` existem, mas quase não são usados.
 
-Escala de severidade: a definida em `docs/DESAFIO.MD` (CRITICAL, HIGH, MEDIUM, LOW). Critério de desempate: quando um problema se encaixa em mais de uma severidade, vale a mais alta (pior cenário).
+Escala de severidade: a definida em [Definição de Severidades](../../README.md#definição-de-severidades) (CRITICAL, HIGH, MEDIUM, LOW). Critério de desempate: quando um problema se encaixa em mais de uma severidade, vale a mais alta (pior cenário).
 
 ## Resumo
 
