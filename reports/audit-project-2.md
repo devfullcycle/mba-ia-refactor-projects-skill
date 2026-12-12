@@ -123,7 +123,7 @@ CRITICAL: 9 | HIGH: 3 | MEDIUM: 7 | LOW: 5
 - **Arquivo:** `src/AppManager.js:14-15, 133`
 - **Descrição:** `enrollments` e `payments` não têm `FOREIGN KEY`, e o usuário é apagado sem tratar os registros ligados a ele. A própria resposta (`135`) admite isso.
 - **Impacto:** Registros órfãos. Confirmado em execução: depois da exclusão, o relatório mostra `"Unknown"`.
-- **Recomendação:** FKs com `ON DELETE RESTRICT` e `PRAGMA foreign_keys = ON` em `src/config/database.js`. Excluir usuário com matrícula passa a responder 409 (PB-16).
+- **Recomendação:** FKs com `ON DELETE RESTRICT` e `PRAGMA foreign_keys = ON` em `src/config/database.js`. Excluir usuário com matrícula passa a responder 409 (PB-16). Ajustado depois da Fase 3: ver [Decisões do usuário](#decisões-do-usuário).
 
 ### #19 [MEDIUM] Cabeçalhos de segurança ausentes (AP-23)
 - **Arquivo:** `src/app.js:5-10`
@@ -178,7 +178,7 @@ Nenhuma API deprecated encontrada para as versões declaradas (Node.js sem vers�
 | C7 | `GET /api/admin/financial-report` | Público | 401 sem `Authorization: Bearer <ADMIN_TOKEN>` (decisão E1: manter com token) | #4 |
 | C8 | `GET /api/admin/financial-report` | Ordem de cursos e alunos variável | Ordem fixa por id; `page` e `limit` opcionais (valores inválidos → 400) | #13, #14 |
 | C9 | `DELETE /api/users/:id` | Público | 401 sem `Authorization: Bearer <ADMIN_TOKEN>` (decisão E2: manter com token) | #4 |
-| C10 | `DELETE /api/users/:id` | Sempre 200 em texto puro | 200 em JSON; 400 para id inválido; 404 se não existir; 409 se tiver matrículas | #16, #18 |
+| C10 | `DELETE /api/users/:id` | Sempre 200 em texto puro | 200 em JSON; 400 para id inválido; 404 se não existir. Com matrículas: 200 com anonimização (o plano original era 409; ver "Ajuste posterior" em [Decisões do usuário](#decisões-do-usuário)) | #16, #18 |
 | C11 | Todos | Escuta em todas as interfaces, sem cabeçalhos de segurança | Escuta em `127.0.0.1` (configurável por `HOST`), com cabeçalhos do `helmet` e sem `X-Powered-By` | #6, #19 |
 
 ## Endpoints perigosos

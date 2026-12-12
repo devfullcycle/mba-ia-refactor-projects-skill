@@ -17,6 +17,7 @@ def _lista(nome, padrao=""):
 
 SECRET_KEY = os.getenv("SECRET_KEY") or secrets.token_hex(32)
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN")  # sem default: rotas administrativas ficam bloqueadas
+SEED_USER_PASSWORD = os.getenv("SEED_USER_PASSWORD") or secrets.token_hex(16)  # usuários de exemplo
 JWT_EXPIRES_MINUTES = int(os.getenv("JWT_EXPIRES_MINUTES", "60"))
 
 DEBUG = _bool("DEBUG")

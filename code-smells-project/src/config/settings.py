@@ -22,6 +22,7 @@ PORT = int(os.getenv("PORT", "5000"))
 DATABASE_PATH = os.getenv("DATABASE_PATH", "loja.db")
 CORS_ORIGINS = _lista("CORS_ORIGINS", "http://localhost:3000,http://localhost:5173")
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN") or None  # sem default: rotas protegidas respondem 401
+SEED_USER_PASSWORD = os.getenv("SEED_USER_PASSWORD") or secrets.token_hex(16)  # usuários de exemplo
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 APP_VERSION = os.getenv("APP_VERSION", "1.0.0")
 APP_ENV = os.getenv("APP_ENV", "producao")

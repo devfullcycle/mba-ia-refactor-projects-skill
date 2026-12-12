@@ -308,3 +308,4 @@ Total: 25 achados
 - **Endpoints perigosos:** E1 `DELETE /users/<id>` → (a) manter e proteger com token de admin
 - **Escopo do JWT:** todas (J1 a J13)
 - **Prosseguir com a Fase 3:** sim (2026-12-12)
+- **Ajuste posterior à Fase 3 (2026-12-12):** as senhas dos usuários do seed saíram do código. Elas vêm de `SEED_USER_PASSWORD` ao rodar o `seed.py`; sem a variável, a senha é aleatória. O login com as senhas originais do seed deixa de funcionar.

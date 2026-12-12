@@ -19,4 +19,4 @@ A configuração vem de variáveis de ambiente, todas opcionais em desenvolvimen
 - **Token de login:** `POST /login` devolve um JWT, enviado em `Authorization: Bearer <token>`. É exigido em todas as rotas, exceto `/`, `/health`, `POST /login`, `POST /users`, `GET /tasks/<id>`, `GET /tasks/search`, `GET /tasks/stats` e `GET /categories`.
 - **Token de admin:** `DELETE /users/<id>` exige `Authorization: Bearer <ADMIN_TOKEN>`. Sem a variável `ADMIN_TOKEN`, a rota responde sempre 401.
 
-Usuário administrador do seed: `joao@email.com` / `1234` (só para desenvolvimento).
+Usuário administrador do seed: `joao@email.com`, com a senha definida em `SEED_USER_PASSWORD` ao rodar o `seed.py`. Sem essa variável, a senha é aleatória e não é possível entrar com os usuários de exemplo.

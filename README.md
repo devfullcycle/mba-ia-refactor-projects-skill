@@ -736,7 +736,7 @@ DELETE /users/3 (sem token)    → 401 {"error":"Token de administrador ausente 
 - No P2, `DELETE /api/users/:id` anonimiza usuários com matrícula em vez de apagar a linha: nome, email e senha são descartados, e os pagamentos continuam no relatório como "Usuário removido". A skill havia gerado um 409 nesse caso, que impedia qualquer exclusão; o comportamento foi ajustado depois da execução.
 - No P1, `POST /pedidos` continua aceitando o `usuario_id` informado, porque o projeto não tem login com token.
 - No P1, `POST /admin/query` foi mantido, protegido por token. Executar SQL livre continua sendo um risco aceito.
-- No P1 e no P3, o seed mantém no código as senhas fracas dos usuários de exemplo (como `admin123` e `1234`), gravadas no banco com bcrypt. Servem só para desenvolvimento: em outro ambiente, é preciso trocá-las.
+- No P1 e no P3, a skill havia mantido no código as senhas fracas dos usuários de exemplo (como `admin123` e `1234`). Depois da execução, elas passaram a vir de `SEED_USER_PASSWORD`, como no P2. Sem essa variável, a senha é aleatória e não é possível entrar com esses usuários.
 
 ## Como Executar
 
@@ -799,7 +799,7 @@ ADMIN_TOKEN=token-de-teste npm start
 cd task-manager-api
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-python seed.py
+SEED_USER_PASSWORD=senha-de-teste python seed.py    # senha dos usuários de exemplo
 ADMIN_TOKEN=token-de-teste python app.py
 ```
 
@@ -821,7 +821,7 @@ curl -H "Authorization: Bearer token-de-teste" http://localhost:3000/api/admin/f
 # Projeto 3
 curl http://localhost:5000/tasks/stats
 curl -X POST http://localhost:5000/login -H "Content-Type: application/json" \
-  -d '{"email":"joao@email.com","password":"1234"}'                                # devolve o JWT
+  -d '{"email":"joao@email.com","password":"senha-de-teste"}'                      # devolve o JWT
 curl -H "Authorization: Bearer <JWT>" http://localhost:5000/tasks                  # 200
 ```
 

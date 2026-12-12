@@ -302,3 +302,4 @@ Total: 26 achados
 - **Endpoints perigosos:** E1 a E8 → (a) manter e proteger com token de admin. Em E1 (`POST /admin/query`), a execução de SQL livre por quem tem o token é um risco aceito.
 - **Escopo do JWT:** não se aplica
 - **Prosseguir com a Fase 3:** sim (2026-12-12)
+- **Ajuste posterior à Fase 3 (2026-12-12):** as senhas dos usuários do seed saíram do código. Elas vêm de `SEED_USER_PASSWORD` quando o banco é criado; sem a variável, a senha é aleatória. O login com as senhas originais do seed deixa de funcionar.

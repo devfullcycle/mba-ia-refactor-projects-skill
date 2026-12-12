@@ -6,9 +6,9 @@ from src.models import Category, Task, User
 from src.utils.datas import utc_agora
 
 USUARIOS = [
-    {"name": "João Silva", "email": "joao@email.com", "senha": "1234", "role": "admin"},
-    {"name": "Maria Santos", "email": "maria@email.com", "senha": "abcd", "role": "user"},
-    {"name": "Pedro Oliveira", "email": "pedro@email.com", "senha": "pass", "role": "manager"},
+    {"name": "João Silva", "email": "joao@email.com", "role": "admin"},
+    {"name": "Maria Santos", "email": "maria@email.com", "role": "user"},
+    {"name": "Pedro Oliveira", "email": "pedro@email.com", "role": "manager"},
 ]
 
 CATEGORIAS = [
@@ -33,7 +33,7 @@ TASKS = [
 ]
 
 
-def popular(gerar_hash):
+def popular(gerar_hash, senha_usuarios):
     """Recria os dados numa única transação e devolve as quantidades inseridas."""
     agora = utc_agora()
     with transacao():
@@ -44,7 +44,7 @@ def popular(gerar_hash):
             User(
                 name=dados["name"],
                 email=dados["email"],
-                password=gerar_hash(dados["senha"]),
+                password=gerar_hash(senha_usuarios),
                 role=dados["role"],
             )
             for dados in USUARIOS

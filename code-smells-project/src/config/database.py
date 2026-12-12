@@ -75,4 +75,4 @@ def init_app(app):
     with app.app_context():
         get_db().executescript(SCHEMA)
         with transacao():
-            popular_se_vazio(get_db())
+            popular_se_vazio(get_db(), app.config["SEED_USER_PASSWORD"])

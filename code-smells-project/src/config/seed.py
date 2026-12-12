@@ -15,9 +15,9 @@ PRODUTOS = [
 ]
 
 USUARIOS = [
-    ("Admin", "admin@loja.com", "admin123", "admin"),
-    ("João Silva", "joao@email.com", "123456", "cliente"),
-    ("Maria Santos", "maria@email.com", "senha123", "cliente"),
+    ("Admin", "admin@loja.com", "admin"),
+    ("João Silva", "joao@email.com", "cliente"),
+    ("Maria Santos", "maria@email.com", "cliente"),
 ]
 
 
@@ -25,7 +25,7 @@ def _vazia(db, consulta):
     return db.execute(consulta).fetchone() is None
 
 
-def popular_se_vazio(db):
+def popular_se_vazio(db, senha_usuarios):
     if _vazia(db, "SELECT 1 FROM produtos LIMIT 1"):
         db.executemany(
             "INSERT INTO produtos (nome, descricao, preco, estoque, categoria) VALUES (?, ?, ?, ?, ?)",
@@ -34,5 +34,5 @@ def popular_se_vazio(db):
     if _vazia(db, "SELECT 1 FROM usuarios LIMIT 1"):
         db.executemany(
             "INSERT INTO usuarios (nome, email, senha_hash, tipo) VALUES (?, ?, ?, ?)",
-            [(nome, email, gerar_hash(senha), tipo) for nome, email, senha, tipo in USUARIOS],
+            [(nome, email, gerar_hash(senha_usuarios), tipo) for nome, email, tipo in USUARIOS],
         )
