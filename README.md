@@ -669,7 +669,7 @@ POST /login (email "' OR 1=1 --")  → 401 {"erro":"Email ou senha inválidos","
 POST /api/checkout                             → 201 {"msg":"Sucesso","enrollment_id":2}
 GET /api/admin/financial-report (sem token)    → 401 {"error":"Token de administrador ausente ou inválido"}
 GET /api/admin/financial-report (com token)    → 200 [{"course":"Clean Architecture","revenue":997,"students":[{"student":"Leonan","paid":997}]},{"course":"Docker","revenue":497,"students":[{"student":"Guilherme","paid":497}]}]
-DELETE /api/users/1 (com token)                → 409 {"error":"Usuário possui matrículas ou pagamentos vinculados"}
+DELETE /api/users/1 (com token)                → 200 {"msg":"Usuário deletado"}
 ```
 
 **task-manager-api**
@@ -699,7 +699,7 @@ DELETE /users/3 (sem token)    → 401 {"error":"Token de administrador ausente 
 
 **Limitações conhecidas:**
 
-- No P2, `DELETE /api/users/:id` responde 409 para usuários com matrícula, para não deixar pagamentos órfãos. Como a API só cria usuários pelo checkout, que já gera a matrícula, hoje nenhum usuário pode ser excluído por essa rota.
+- No P2, `DELETE /api/users/:id` anonimiza usuários com matrícula em vez de apagar a linha: nome, email e senha são descartados, e os pagamentos continuam no relatório como "Usuário removido". A skill havia gerado um 409 nesse caso, que impedia qualquer exclusão; o comportamento foi ajustado depois da execução.
 - No P1, `POST /pedidos` continua aceitando o `usuario_id` informado, porque o projeto não tem login com token.
 - No P1, `POST /admin/query` foi mantido, protegido por token. Executar SQL livre continua sendo um risco aceito.
 

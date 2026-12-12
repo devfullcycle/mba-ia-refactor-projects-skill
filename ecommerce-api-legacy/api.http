@@ -30,6 +30,6 @@ Content-Type: application/json
 GET {{baseUrl}}/api/admin/financial-report
 Authorization: Bearer {{adminToken}}
 
-### Deletar usuário (responde 409 se ele tiver matrículas)
+### Deletar usuário (se ele tiver matrículas, só os dados pessoais são apagados)
 DELETE {{baseUrl}}/api/users/1
 Authorization: Bearer {{adminToken}}
