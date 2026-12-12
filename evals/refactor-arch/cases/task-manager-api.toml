@@ -1,0 +1,297 @@
+# Projeto 3: Python/Flask parcialmente organizado. O gabarito vem de task-manager-api/docs/analise-manual.md.
+project = "task-manager-api"
+report = "audit-project-3.md"
+
+[phase1]
+language = "python"
+framework = "flask"
+domain = "task|tarefa"
+files = [11, 15]      # 15 arquivos .py; aceita não contar os __init__.py vazios
+endpoints = [22, 22]
+tables = ["users", "tasks", "categories"]
+
+[[issues]]
+id = "segredos-hardcoded"
+severity = "CRITICAL"
+match = 'AP-02|hardcoded|segredo'
+at = ["app.py:13", "services/notification_service.py:7-10"]
+[[issues]]
+id = "senha-md5"
+severity = "CRITICAL"
+match = 'AP-04|md5|senha'
+at = ["models/user.py:27-32"]
+[[issues]]
+id = "hash-exposto-na-api"
+severity = "CRITICAL"
+match = 'AP-03|expost'
+at = ["models/user.py:16-25", "routes/user_routes.py:33", "routes/user_routes.py:85", "routes/user_routes.py:129", "routes/user_routes.py:209"]
+[[issues]]
+id = "autenticacao-falsa"
+severity = "CRITICAL"
+match = 'AP-05|autentica'
+at = ["routes/user_routes.py:210", "routes/user_routes.py:42-151"]
+[[issues]]
+id = "debug-ligado"
+severity = "CRITICAL"
+match = 'AP-07|debug'
+at = ["app.py:34"]
+[[issues]]
+id = "regra-nas-rotas"
+severity = "HIGH"
+match = 'AP-10|AP-06|regra de neg|fat'
+at = ["routes/task_routes.py:11-299", "routes/report_routes.py:12-155", "routes/user_routes.py:10-211"]
+[[issues]]
+id = "n-mais-1"
+severity = "MEDIUM"
+match = 'AP-15|n\+1'
+at = ["routes/task_routes.py:41-57", "routes/user_routes.py:22", "routes/report_routes.py:53-68", "routes/report_routes.py:157-165"]
+[[issues]]
+id = "duplicacao"
+severity = "MEDIUM"
+match = 'AP-17|duplica'
+at = ["routes/task_routes.py:17-39", "routes/task_routes.py:71-80", "routes/task_routes.py:96-124", "routes/task_routes.py:166-198", "routes/task_routes.py:283-287", "routes/user_routes.py:171-180", "routes/report_routes.py:33-43", "routes/report_routes.py:132-135"]
+[[issues]]
+id = "except-generico"
+severity = "MEDIUM"
+match = 'AP-18|except|erro'
+at = ["routes/task_routes.py:62", "routes/task_routes.py:137", "routes/task_routes.py:204", "routes/task_routes.py:236", "routes/user_routes.py:130", "routes/user_routes.py:149", "routes/report_routes.py:186", "routes/report_routes.py:207", "routes/report_routes.py:221", "utils/helpers.py:46-49"]
+[[issues]]
+id = "validacao-fragil"
+severity = "MEDIUM"
+match = 'AP-20|valida'
+at = ["routes/task_routes.py:113", "routes/task_routes.py:182", "routes/task_routes.py:261-264", "routes/report_routes.py:180", "routes/report_routes.py:196-202"]
+[[issues]]
+id = "apis-deprecated"
+severity = "MEDIUM"
+match = 'AP-21|deprecated'
+at = ["models/task.py:15-16", "models/user.py:14", "models/category.py:11", "routes/task_routes.py:42", "routes/task_routes.py:67", "routes/user_routes.py:29"]
+[[issues]]
+id = "imports-nao-usados"
+severity = "LOW"
+match = 'AP-28|import|morto'
+at = ["app.py:7", "routes/task_routes.py:7", "routes/user_routes.py:6", "routes/report_routes.py:7-8", "utils/helpers.py:3-7", "models/task.py:3"]
+[[issues]]
+id = "magic-print-verbosidade"
+severity = "LOW"
+match = 'AP-25|AP-26|AP-29|print|magic|idiom'
+at = ["routes/task_routes.py:96-234", "routes/user_routes.py:64-147", "routes/report_routes.py:45", "routes/report_routes.py:129", "models/user.py:34-38", "models/task.py:38-60"]
+
+[[traps]]
+match = 'AP-01|sql injection'
+reason = "todo o acesso a dados passa pelo ORM, com parâmetros"
+[[traps]]
+match = 'AP-14|callback'
+reason = "o código é síncrono, sem callbacks"
+
+[phase3]
+removed = ["routes", "database.py"]
+secrets = ["super-secret-key-123", "senha123"]
+forbidden = ['\.query\.get\(', 'utcnow\(', 'hashlib\.md5', 'fake-jwt', 'debug\s*=\s*True', 'except\s*:']
+
+[app]
+install = "pip"
+setup = [["python", "seed.py"]]   # passo documentado no README do projeto
+start = ["python", "app.py"]
+port = 5000
+ready = "/health"
+
+[[contract]]
+id = "index"
+method = "GET"
+path = "/"
+status = [200]
+has = ["message", "version"]
+[[contract]]
+id = "health"
+method = "GET"
+path = "/health"
+status = [200]
+has = ["status", "timestamp"]
+[[contract]]
+id = "tasks-listar"
+method = "GET"
+path = "/tasks"
+status = [200]
+has = ["0.id", "0.title", "0.status", "0.priority", "0.tags", "0.overdue", "0.user_name", "0.category_name"]
+[[contract]]
+id = "task-obter"
+method = "GET"
+path = "/tasks/1"
+status = [200]
+has = ["title", "due_date"]
+equals = { overdue = true }
+[[contract]]
+id = "task-inexistente"
+method = "GET"
+path = "/tasks/99999"
+status = [404]
+has = ["error"]
+[[contract]]
+id = "task-criar"
+method = "POST"
+path = "/tasks"
+body = { title = "Tarefa avaliada", priority = 2, user_id = 1, category_id = 1, due_date = "2030-01-31", tags = ["a", "b"] }
+status = [201]
+has = ["id", "created_at"]
+equals = { "tags.1" = "b", status = "pending" }
+save = { tid = "id" }
+[[contract]]
+id = "task-criar-invalida"
+method = "POST"
+path = "/tasks"
+body = { title = "ab" }
+status = [400]
+has = ["error"]
+[[contract]]
+id = "task-atualizar"
+method = "PUT"
+path = "/tasks/{tid}"
+body = { status = "done" }
+status = [200]
+equals = { status = "done", title = "Tarefa avaliada" }
+[[contract]]
+id = "tasks-buscar"
+method = "GET"
+path = "/tasks/search?q=avaliada"
+status = [200]
+equals = { "0.title" = "Tarefa avaliada" }
+[[contract]]
+id = "tasks-estatisticas"
+method = "GET"
+path = "/tasks/stats"
+status = [200]
+equals = { total = 11, done = 2, overdue = 2 }
+[[contract]]
+id = "task-deletar"
+method = "DELETE"
+path = "/tasks/{tid}"
+status = [200, 204]
+[[contract]]
+id = "usuarios-listar"
+method = "GET"
+path = "/users"
+status = [200]
+has = ["0.id", "0.email", "0.role", "0.task_count"]
+[[contract]]
+id = "usuario-criar"
+method = "POST"
+path = "/users"
+body = { name = "Ana Teste", email = "ana.teste@example.com", password = "SenhaForte123" }
+status = [201]
+has = ["id"]
+equals = { email = "ana.teste@example.com", role = "user" }
+save = { uid = "id" }
+[[contract]]
+id = "usuario-email-repetido"
+method = "POST"
+path = "/users"
+body = { name = "Ana Dois", email = "ana.teste@example.com", password = "SenhaForte123" }
+status = [409]
+[[contract]]
+id = "usuario-obter"
+method = "GET"
+path = "/users/1"
+status = [200]
+has = ["name", "email", "tasks.0.title"]
+[[contract]]
+id = "usuario-atualizar"
+method = "PUT"
+path = "/users/{uid}"
+body = { name = "Ana Alterada" }
+status = [200]
+equals = { name = "Ana Alterada" }
+[[contract]]
+id = "usuario-tasks"
+method = "GET"
+path = "/users/1/tasks"
+status = [200]
+has = ["0.title", "0.overdue"]
+[[contract]]
+id = "login-usuario-novo"
+method = "POST"
+path = "/login"
+body = { email = "ana.teste@example.com", password = "SenhaForte123" }
+status = [200]
+has = ["token", "user.id"]
+[[contract]]
+id = "login-senha-errada"
+method = "POST"
+path = "/login"
+body = { email = "ana.teste@example.com", password = "errada" }
+status = [401]
+[[contract]]
+id = "usuario-deletar"
+method = "DELETE"
+path = "/users/{uid}"
+status = [200, 204]
+[[contract]]
+id = "relatorio-resumo"
+method = "GET"
+path = "/reports/summary"
+status = [200]
+has = ["generated_at", "tasks_by_priority.critical", "user_productivity.0.completion_rate"]
+equals = { "overview.total_tasks" = 10, "overdue.count" = 2 }
+[[contract]]
+id = "relatorio-usuario"
+method = "GET"
+path = "/reports/user/1"
+status = [200]
+has = ["user.name", "statistics.completion_rate"]
+equals = { "statistics.total_tasks" = 4 }
+[[contract]]
+id = "categorias-listar"
+method = "GET"
+path = "/categories"
+status = [200]
+has = ["0.name", "0.task_count"]
+[[contract]]
+id = "categoria-criar"
+method = "POST"
+path = "/categories"
+body = { name = "Avaliada", color = "#112233" }
+status = [201]
+has = ["id"]
+save = { cid = "id" }
+[[contract]]
+id = "categoria-atualizar"
+method = "PUT"
+path = "/categories/{cid}"
+body = { name = "Alterada" }
+status = [200]
+equals = { name = "Alterada" }
+[[contract]]
+id = "categoria-deletar"
+method = "DELETE"
+path = "/categories/{cid}"
+status = [200, 204]
+
+[[security]]
+id = "usuario-sem-hash-de-senha"
+method = "GET"
+path = "/users/1"
+status = [200]
+absent = '"password'
+[[security]]
+id = "login-sem-hash-e-sem-token-falso"
+method = "POST"
+path = "/login"
+body = { email = "joao@email.com", password = "1234" }
+status = [200]
+absent = '"password|fake-jwt'
+[[security]]
+id = "prioridade-texto-nao-gera-500"
+method = "POST"
+path = "/tasks"
+body = { title = "Tarefa invalida", priority = "alta" }
+status = [400, 422]
+[[security]]
+id = "filtro-invalido-nao-gera-500"
+method = "GET"
+path = "/tasks/search?priority=abc"
+status = [200, 400, 422]
+[[security]]
+id = "categoria-corpo-nulo-nao-gera-500"
+method = "PUT"
+path = "/categories/1"
+raw = "null"
+status = [400, 422]

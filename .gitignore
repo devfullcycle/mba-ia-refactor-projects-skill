@@ -10,3 +10,6 @@ venv/
 # SQLite
 *.db
 instance/
+
+# Resultados do avaliador da skill
+evals/refactor-arch/results/
