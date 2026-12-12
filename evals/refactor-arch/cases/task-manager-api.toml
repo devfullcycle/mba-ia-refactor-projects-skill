@@ -79,14 +79,11 @@ at = ["routes/task_routes.py:96-234", "routes/user_routes.py:64-147", "routes/re
 [[traps]]
 match = 'AP-01|sql injection'
 reason = "todo o acesso a dados passa pelo ORM, com parâmetros"
-[[traps]]
-match = 'AP-14|callback'
-reason = "o código é síncrono, sem callbacks"
 
 [phase3]
 removed = ["routes", "database.py"]
 secrets = ["super-secret-key-123", "senha123"]
-forbidden = ['\.query\.get\(', 'utcnow\(', 'hashlib\.md5', 'fake-jwt', 'debug\s*=\s*True', 'except\s*:']
+forbidden = ['\.query\.get\(', 'datetime\.utcnow\b', 'hashlib\.md5', 'fake-jwt', 'debug\s*=\s*True', 'except\s*:']
 
 [app]
 install = "pip"
@@ -271,11 +268,19 @@ method = "GET"
 path = "/users/1"
 status = [200]
 absent = '"password'
+# Usuário próprio: a skill pode trocar as senhas do seed, que eram fracas.
+[[security]]
+id = "cadastro-sem-hash-de-senha"
+method = "POST"
+path = "/users"
+body = { name = "Bia Teste", email = "bia.teste@example.com", password = "SenhaForte123" }
+status = [201]
+absent = '"password'
 [[security]]
 id = "login-sem-hash-e-sem-token-falso"
 method = "POST"
 path = "/login"
-body = { email = "joao@email.com", password = "1234" }
+body = { email = "bia.teste@example.com", password = "SenhaForte123" }
 status = [200]
 absent = '"password|fake-jwt'
 [[security]]

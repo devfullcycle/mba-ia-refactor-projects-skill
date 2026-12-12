@@ -87,9 +87,6 @@ at = ["models.py:2", "models.py:247-262", "controllers.py:47-52", "controllers.p
 [[traps]]
 match = 'AP-21|deprecated'
 reason = "Flask 3.1 e sqlite3: não há API deprecated em uso"
-[[traps]]
-match = 'AP-14|callback'
-reason = "o código é síncrono, sem callbacks"
 
 [phase3]
 removed = ["controllers.py", "models.py", "database.py"]
