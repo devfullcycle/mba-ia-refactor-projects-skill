@@ -4,7 +4,7 @@
 **Domínio:** API de E-commerce (produtos, usuários, pedidos, relatório de vendas)
 **Arquitetura atual:** monolito em 4 arquivos (`app.py`, `controllers.py`, `models.py`, `database.py`), sem camada de serviço, sem config e sem tratamento de erro centralizado.
 
-Escala de severidade: a definida em `docs/DESAFIO.MD` (CRITICAL, HIGH, MEDIUM, LOW). Critério de desempate: quando um problema se encaixa em mais de uma severidade, vale a mais alta (pior cenário).
+Escala de severidade: a definida em [Definição de Severidades](../../README.md#definição-de-severidades) (CRITICAL, HIGH, MEDIUM, LOW). Critério de desempate: quando um problema se encaixa em mais de uma severidade, vale a mais alta (pior cenário).
 
 ## Resumo
 

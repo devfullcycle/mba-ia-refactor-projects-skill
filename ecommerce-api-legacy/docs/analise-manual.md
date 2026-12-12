@@ -4,7 +4,7 @@
 **Domínio:** LMS (cursos, matrículas, pagamentos) com fluxo de checkout e relatório financeiro
 **Arquitetura atual:** 3 arquivos. `app.js` é o bootstrap; `AppManager.js` é uma classe única com conexão, schema, seed, rotas e regras; `utils.js` mistura config, cache global e "crypto".
 
-Escala de severidade: a definida em `docs/DESAFIO.MD` (CRITICAL, HIGH, MEDIUM, LOW). Critério de desempate: quando um problema se encaixa em mais de uma severidade, vale a mais alta (pior cenário).
+Escala de severidade: a definida em [Definição de Severidades](../../README.md#definição-de-severidades) (CRITICAL, HIGH, MEDIUM, LOW). Critério de desempate: quando um problema se encaixa em mais de uma severidade, vale a mais alta (pior cenário).
 
 ## Resumo
 
