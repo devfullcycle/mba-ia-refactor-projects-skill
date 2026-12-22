@@ -4,11 +4,18 @@ import sqlite3
 COLUNA_SENHA = "senha"
 
 
+def _le_senha(acao, tabela, coluna):
+    return acao == sqlite3.SQLITE_READ and tabela.lower() == "usuarios" and coluna.lower() == COLUNA_SENHA
+
+
 def _ocultar_senha(acao, tabela, coluna, _banco, _origem):
     """Faz a leitura de usuarios.senha devolver NULL, mesmo com apelido ou expressão."""
-    if acao == sqlite3.SQLITE_READ and tabela.lower() == "usuarios" and coluna.lower() == COLUNA_SENHA:
-        return sqlite3.SQLITE_IGNORE
-    return sqlite3.SQLITE_OK
+    return sqlite3.SQLITE_IGNORE if _le_senha(acao, tabela, coluna) else sqlite3.SQLITE_OK
+
+
+def _recusar_copia_de_senha(acao, tabela, coluna, _banco, _origem):
+    """Recusa a escrita que lê usuarios.senha: com NULL, ela poderia apagar os hashes."""
+    return sqlite3.SQLITE_DENY if _le_senha(acao, tabela, coluna) else sqlite3.SQLITE_OK
 
 
 class ManutencaoModel:
@@ -43,5 +50,10 @@ class ManutencaoModel:
         ]
 
     def executar(self, sql):
-        with self._obter_conexao() as conexao:
-            conexao.execute(sql)
+        conexao = self._obter_conexao()
+        conexao.set_authorizer(_recusar_copia_de_senha)
+        try:
+            with conexao:
+                conexao.execute(sql)
+        finally:
+            conexao.set_authorizer(None)

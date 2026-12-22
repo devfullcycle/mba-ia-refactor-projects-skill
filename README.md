@@ -260,7 +260,8 @@ POST /categories   201 {"color":"#000000","created_at":"2026-12-22 19:42:14.0033
 ### Limites desta validação
 
 - **Projeto 1:** a skill leu trechos dos testes durante a execução, então essa prova não é totalmente independente. Isso não ocorreu nos projetos 2 e 3.
-- **Ajustes manuais:** houve dois no código gerado. No projeto 2, a validação de `card` e `pwd` foi movida para o controller, para recusar tudo o que não é texto. No projeto 3, um import redundante saiu do `app.py`.
+- **Ajustes manuais:** houve quatro no código gerado. No projeto 1, uma revisão independente levou a dois: o total do pedido voltou a ter exatamente o valor do original, e `/admin/query` passou a recusar escritas que copiam a senha para outra coluna. No projeto 2, a validação de `card` e `pwd` foi movida para o controller, para recusar tudo o que não é texto. No projeto 3, um import redundante saiu do `app.py`.
+- **SQL livre no projeto 1:** quem tem o token de admin ainda pode contornar a proteção da senha, por exemplo ao renomear a tabela. A defesa principal é o token.
 - **Versão da skill:** ela foi corrigida entre as execuções, e a versão final não foi executada de novo nos três projetos.
 - **Dependências do projeto 2:** em 22/12/2026, o `npm audit` apontava 6 vulnerabilidades em pacotes indiretos, sendo 1 crítica. Elas não foram corrigidas.
 - **Histórico do git:** as credenciais removidas do código continuam nos commits antigos.

@@ -285,6 +285,37 @@ class Seguranca(unittest.TestCase):
             self.assertEqual(ler_senhas(app), convertidas, "converteu de novo")
             self.assertEqual(app.chamar("POST", "/login", {"email": "antigo@email.com", "senha": "senha-antiga"}).status, 200)
 
+    def test_total_do_pedido(self):
+        """PRJ-02 projeto 1: o total de um pedido com vários itens é o mesmo valor do original"""
+        def totais(versao):
+            with Aplicacao(1, versao) as app:
+                criados = [app.chamar("POST", "/pedidos", {"usuario_id": 2, "itens": [
+                    {"produto_id": p, "quantidade": q} for p in produtos]}).json["dados"]["total"]
+                    for produtos, q in (((2, 3, 5), 1), ((2, 8, 10), 3))]
+                return criados, [p["total"] for p in app.chamar("GET", "/pedidos").json["dados"]]
+
+        self.assertEqual(totais("atual"), totais("original"))
+
+    def test_admin_nao_copia_senha(self):
+        """PRJ-03 /admin/query não copia a senha para outra coluna, e as demais escritas funcionam"""
+        def sql(app, comando):
+            return app.chamar("POST", "/admin/query", {"sql": comando}, ADMIN)
+
+        with Aplicacao(1, env={"ADMIN_TOKEN": TOKEN}) as app:
+            for comando in ("UPDATE produtos SET descricao = (SELECT senha FROM usuarios WHERE id = 1) WHERE id = 1",
+                            "CREATE TABLE copia AS SELECT senha s FROM usuarios",
+                            "INSERT INTO produtos (nome, descricao) SELECT nome, senha FROM usuarios"):
+                with self.subTest(sql=comando):
+                    self.assertEqual(sql(app, comando).status, 500)
+            self.assertNotRegex(app.chamar("GET", "/produtos").texto, "scrypt:|pbkdf2:")
+            for comando in ("UPDATE usuarios SET nome = 'Novo' WHERE id = 1", "ALTER TABLE usuarios ADD COLUMN extra TEXT",
+                            "DELETE FROM usuarios WHERE id = 3",
+                            "INSERT INTO usuarios (nome, email, senha) VALUES ('a', 'a@a.com', 'x')"):
+                with self.subTest(sql=comando):
+                    self.assertEqual(sql(app, comando).status, 200)
+            r = app.chamar("POST", "/login", {"email": "admin@loja.com", "senha": "admin123"})
+            self.assertEqual(r.status, 200, "o hash gravado foi alterado")
+
     def test_produto_repetido(self):
         """PRJ-17 pedido que repete o produto além do estoque é recusado sem gravar nada"""
         with Aplicacao(1) as app:

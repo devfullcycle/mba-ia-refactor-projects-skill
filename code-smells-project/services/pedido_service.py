@@ -14,7 +14,10 @@ class PedidoService:
     def criar(self, usuario_id, itens):
         with self._pedidos.transacao():
             conferidos = [self._conferir_item(item) for item in itens]
-            total = sum(produto["preco"] * quantidade for produto, _, quantidade in conferidos)
+            # Sem sum(): desde o Python 3.12 ele arredonda de outro jeito e mudaria o total devolvido.
+            total = 0
+            for produto, _, quantidade in conferidos:
+                total += produto["preco"] * quantidade
             pedido_id = self._pedidos.inserir(usuario_id, total)
             for produto, produto_id, quantidade in conferidos:
                 self._pedidos.inserir_item(pedido_id, produto_id, quantidade, produto["preco"])
