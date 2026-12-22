@@ -4,6 +4,7 @@ Uso: python3 -m tests.extrair_execucao <sessao.jsonl> <projeto 1-3> [--recusa]
 """
 import argparse
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -14,7 +15,8 @@ DESTINO = RAIZ / "reports" / "execucoes"
 
 def anonimizar(valor):
     if isinstance(valor, str):
-        for caminho, troca in ((str(RAIZ), "<repo>"), (str(Path.home()), "~"), (Path.home().name, "<usuario>")):
+        codificada = re.sub(r"[^A-Za-z0-9]", "-", str(RAIZ))  # nome usado em ~/.claude/projects
+        for caminho, troca in ((str(RAIZ), "<repo>"), (codificada, "<sessoes>"), (str(Path.home()), "~"), (Path.home().name, "<usuario>")):
             valor = valor.replace(caminho, troca)
         return valor
     if isinstance(valor, list):

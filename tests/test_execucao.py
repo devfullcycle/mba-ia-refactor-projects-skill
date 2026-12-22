@@ -17,6 +17,12 @@ ESPERADO = {
         "Source files": "4 files", "DB tables": ["produtos", "usuarios", "pedidos", "itens_pedido"]},
 }
 
+# Dados sensíveis que saem das respostas de cada projeto: (rota, campo).
+REMOVIDOS = {1: [("/usuarios", "senha"), ("/health", "secret_key")]}
+
+# Comando que altera o código do projeto, e não a cópia temporária.
+ALTERA_PROJETO = re.compile(r"(?m)^\s*(rm|mv|git (rm|mv)) (?!.*(\$|/tmp/))|(cat|tee) ?>{1,2} ?(?![$/&'\"])[\w.]|sed -i")
+
 LEITURA = {"ls", "cat", "head", "tail", "grep", "rg", "wc", "sort", "uniq", "cd", "pwd", "echo"}
 GIT_LEITURA = {"status", "log", "diff", "ls-files"}
 
@@ -153,6 +159,69 @@ class Execucoes(unittest.TestCase):
         self.assertEqual([e["tipo"] for e in depois[1:]], ["texto"])
         self.assertIn("No files were changed", depois[1]["texto"])
         self.assertEqual(ex["alteracoes_apos_execucao"], [])
+
+
+def confirmadas():
+    """{projeto: eventos a partir da confirmação} das execuções que chegaram à Fase 3."""
+    saida = {}
+    for ex in registradas().values():
+        inicio = len(antes_da_confirmacao(ex["eventos"]))
+        if inicio < len(ex["eventos"]):
+            saida[ex["projeto"]] = ex["eventos"][inicio:]
+    return saida
+
+
+def resumo_final(eventos):
+    return next(e["texto"] for e in reversed(eventos) if e["tipo"] == "texto" and "PHASE 3:" in e["texto"])
+
+
+def secao(resumo, titulo):
+    return re.search(rf"## {re.escape(titulo)}\n(.*?)(?=\n## |\n=====)", resumo, re.S).group(1)
+
+
+class Refatoracoes(unittest.TestCase):
+    def test_registro_inicial(self):
+        """REF-01 as respostas originais são registradas em cópia antes de o código mudar"""
+        self.assertTrue(confirmadas())
+        for n, eventos in confirmadas().items():
+            with self.subTest(projeto=n):
+                comandos = [json.dumps(e["entrada"], ensure_ascii=False) if e["ferramenta"] != "Bash" else e["entrada"]["command"]
+                            for e in eventos if e["tipo"] == "ferramenta"]
+                registro = next(i for i, c in enumerate(comandos) if "original" in c and re.search(r"urllib|curl |http\.client|requests|fetch\(", c))
+                mudanca = next(i for i, c in enumerate(comandos) if ALTERA_PROJETO.search(c) and i != registro)
+                self.assertLess(registro, mudanca)
+
+    def test_mudancas_de_contrato(self):
+        """REF-04 o resumo lista cada endpoint e campo sensível removido"""
+        for n, eventos in confirmadas().items():
+            linhas = secao(resumo_final(eventos), "Contract Changes").splitlines()
+            for rota, campo in REMOVIDOS[n]:
+                with self.subTest(projeto=n, rota=rota):
+                    self.assertTrue(any(rota in l and campo in l for l in linhas), linhas)
+
+    def test_so_conclui_com_validacao(self):
+        """REF-06 a skill só declara conclusão com toda a validação aprovada"""
+        skill = (RAIZ / "code-smells-project/.claude/skills/refactor-arch/SKILL.md").read_text(encoding="utf-8")
+        falha = skill.split("PHASE 3: VALIDATION FAILED")[1]
+        self.assertNotIn("REFACTORING COMPLETE", falha)
+        self.assertIn("corrija e repita a validação inteira", skill)
+        for n, eventos in confirmadas().items():
+            with self.subTest(projeto=n):
+                resumo = resumo_final(eventos)
+                self.assertIn("PHASE 3: REFACTORING COMPLETE", resumo)
+                itens = [l.strip() for l in secao(resumo, "Validation").splitlines() if l.strip()]
+                self.assertTrue(all(l.startswith("✓") for l in itens), itens)
+                ok, total = re.search(r"(\d+)/(\d+) endpoints", resumo).groups()
+                self.assertEqual(ok, total)
+
+    def test_resumo(self):
+        """REF-07 o resumo traz a nova estrutura, boot, endpoints e anti-patterns remanescentes"""
+        for n, eventos in confirmadas().items():
+            with self.subTest(projeto=n):
+                resumo = resumo_final(eventos)
+                self.assertIn("controllers/", secao(resumo, "New Project Structure"))
+                self.assertIn("boots without errors", secao(resumo, "Validation"))
+                self.assertTrue(secao(resumo, "Remaining Anti-patterns").strip())
 
 
 if __name__ == "__main__":

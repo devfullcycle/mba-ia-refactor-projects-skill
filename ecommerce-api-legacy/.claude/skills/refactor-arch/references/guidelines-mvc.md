@@ -48,6 +48,7 @@ Diferenças permitidas:
 6. **Entrada com sintaxe SQL:** passa a ser tratada como dado.
 7. **Ordem que variava entre chamadas:** passa a ser fixa, por id crescente.
 8. **Valor que informava a configuração**, como o modo debug: mostra o valor real em vigor.
+9. **Saldo ou estoque que ficaria negativo**, por concorrência ou item repetido: usa a recusa que a API já tem para saldo insuficiente.
 
 Se corrigir um finding exigir outra mudança, não corrija. Registre em `Remaining Anti-patterns`, com o motivo. É o caso comum de dados pessoais ou financeiros em rota aberta e de exclusão que deixa registros órfãos.
 
