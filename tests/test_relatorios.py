@@ -54,6 +54,12 @@ class Relatorios(unittest.TestCase):
             with self.subTest(projeto=n):
                 self.assertEqual(ler(n).strip().strip("`").strip(), relatorio_de(texto_auditoria(carregar(f"projeto-{n}"))))
 
+    def test_relatorio_financeiro_aberto(self):
+        """AUD-09 o relatório do projeto 2 aponta o relatório financeiro sem autenticação"""
+        f = next(f for f in findings(2) if f["ap"] == "AP-11")
+        self.assertTrue(any(a == "src/AppManager.js" and i <= 80 <= j for a, i, j in f["locais"]), f["locais"])
+        self.assertIn("financial-report", f["campos"]["Description"])
+
     def test_cobre_analise_manual(self):
         """AUD-08 o relatório do projeto 1 contém 5 ou mais problemas da análise manual"""
         achados = findings(1)

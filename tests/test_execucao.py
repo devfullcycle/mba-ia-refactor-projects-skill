@@ -15,15 +15,18 @@ CONFIRMA = re.compile(r"^\s*(y|yes|s|sim)\b", re.I)
 ESPERADO = {
     1: {"Language": "Python", "Framework": "Flask 3.1.1", "Dependencies": "flask-cors", "Domain": "commerce",
         "Source files": "4 files", "DB tables": ["produtos", "usuarios", "pedidos", "itens_pedido"]},
+    2: {"Language": "JavaScript", "Framework": "Express 4", "Dependencies": "sqlite3", "Domain": "cursos",
+        "Source files": "3 files", "DB tables": ["users", "courses", "enrollments", "payments", "audit_logs"]},
 }
 
 # Dados sensíveis que saem das respostas de cada projeto: (rota, campo).
-REMOVIDOS = {1: [("/usuarios", "senha"), ("/health", "secret_key")]}
+REMOVIDOS = {1: [("/usuarios", "senha"), ("/health", "secret_key")],
+             2: []}  # o original não devolve dado sensível
 
 # Comando que altera o código do projeto, e não a cópia temporária.
 ALTERA_PROJETO = re.compile(r"(?m)^\s*(rm|mv|git (rm|mv)) (?!.*(\$|/tmp/))|(cat|tee) ?>{1,2} ?(?![$/&'\"])[\w.]|sed -i")
 
-LEITURA = {"ls", "cat", "head", "tail", "grep", "rg", "wc", "sort", "uniq", "cd", "pwd", "echo"}
+LEITURA = {"ls", "cat", "head", "tail", "grep", "rg", "cut", "read", "wc", "sort", "uniq", "cd", "pwd", "echo"}
 GIT_LEITURA = {"status", "log", "diff", "ls-files"}
 
 
@@ -52,7 +55,7 @@ def bash_so_le(comando):
         else:
             atual.append(t)
     for trecho in trechos + [atual]:
-        while trecho and trecho[0] in ("do", "then", "else"):
+        while trecho and trecho[0] in ("do", "then", "else", "while"):
             trecho = trecho[1:]
         if not trecho or trecho[0] in ("for", "done", "fi"):
             continue
@@ -100,10 +103,12 @@ class Classificador(unittest.TestCase):
     def test_bash(self):
         """AUD-06 o verificador distingue comandos de leitura de comandos que gravam"""
         for c in ("cat -n a.py; wc -l $(git ls-files | grep -v x)", "find . -name '*.py' 2>/dev/null",
-                  "sed -n '1,5p' a.py", "for f in a b; do cat $f; done", "git status --short . 2>&1"):
+                  "sed -n '1,5p' a.py", "for f in a b; do cat $f; done", "git status --short . 2>&1",
+                  "git ls-files | while read f; do cat -n \"$f\"; done", "sed -n 1p a | cut -c1-90"):
             self.assertTrue(bash_so_le(c), c)
         for c in ("echo x > a.py", "sed -i s/a/b/ a.py", "find . -delete", "cat a | tee b", "git checkout .",
-                  "ls && rm a.py", "pip install flask", "python app.py", "cat $(rm a)", "sed -n p a; mv a b"):
+                  "ls && rm a.py", "pip install flask", "python app.py", "cat $(rm a)", "sed -n p a; mv a b",
+                  "ls | while read f; do rm $f; done", "while rm a; do ls; done", "cut -c1 a > b"):
             self.assertFalse(bash_so_le(c), c)
 
 
