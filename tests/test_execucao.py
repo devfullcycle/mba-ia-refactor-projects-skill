@@ -17,11 +17,15 @@ ESPERADO = {
         "Source files": "4 files", "DB tables": ["produtos", "usuarios", "pedidos", "itens_pedido"]},
     2: {"Language": "JavaScript", "Framework": "Express 4", "Dependencies": "sqlite3", "Domain": "cursos",
         "Source files": "3 files", "DB tables": ["users", "courses", "enrollments", "payments", "audit_logs"]},
+    3: {"Language": "Python", "Framework": "Flask 3.0.0", "Dependencies": "flask-sqlalchemy", "Domain": "tarefas",
+        "Source files": "15 files", "DB tables": ["tasks", "users", "categories"]},
 }
 
 # Dados sensíveis que saem das respostas de cada projeto: (rota, campo).
 REMOVIDOS = {1: [("/usuarios", "senha"), ("/health", "secret_key")],
-             2: []}  # o original não devolve dado sensível
+             2: [],  # o original não devolve dado sensível
+             3: [("GET /users/<id>", "password"), ("POST /users", "password"),
+                 ("PUT /users/<id>", "password"), ("POST /login", "password")]}
 
 # Comando que altera o código do projeto, e não a cópia temporária.
 ALTERA_PROJETO = re.compile(r"(?m)^\s*(rm|mv|git (rm|mv)) (?!.*(\$|/tmp/))|(cat|tee) ?>{1,2} ?(?![$/&'\"])[\w.]|sed -i")
@@ -55,7 +59,7 @@ def bash_so_le(comando):
         else:
             atual.append(t)
     for trecho in trechos + [atual]:
-        while trecho and trecho[0] in ("do", "then", "else", "while"):
+        while trecho and trecho[0] in ("do", "then", "else", "while", "xargs"):
             trecho = trecho[1:]
         if not trecho or trecho[0] in ("for", "done", "fi"):
             continue
@@ -104,11 +108,13 @@ class Classificador(unittest.TestCase):
         """AUD-06 o verificador distingue comandos de leitura de comandos que gravam"""
         for c in ("cat -n a.py; wc -l $(git ls-files | grep -v x)", "find . -name '*.py' 2>/dev/null",
                   "sed -n '1,5p' a.py", "for f in a b; do cat $f; done", "git status --short . 2>&1",
-                  "git ls-files | while read f; do cat -n \"$f\"; done", "sed -n 1p a | cut -c1-90"):
+                  "git ls-files | while read f; do cat -n \"$f\"; done", "sed -n 1p a | cut -c1-90",
+                  "find . -name '*.py' | xargs wc -l"):
             self.assertTrue(bash_so_le(c), c)
         for c in ("echo x > a.py", "sed -i s/a/b/ a.py", "find . -delete", "cat a | tee b", "git checkout .",
                   "ls && rm a.py", "pip install flask", "python app.py", "cat $(rm a)", "sed -n p a; mv a b",
-                  "ls | while read f; do rm $f; done", "while rm a; do ls; done", "cut -c1 a > b"):
+                  "ls | while read f; do rm $f; done", "while rm a; do ls; done", "cut -c1 a > b",
+                  "ls | xargs rm", "ls | xargs -I{} mv {} b", "ls | xargs sh -c 'rm a'"):
             self.assertFalse(bash_so_le(c), c)
 
 

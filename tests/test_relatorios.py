@@ -1,8 +1,9 @@
 """Confere os relatórios salvos em reports/ contra o código original."""
 import re
+import subprocess
 import unittest
 
-from tests.original import PROJETOS, RAIZ, linhas_no_original
+from tests.original import COMMIT_ORIGINAL, PROJETOS, RAIZ, linhas_no_original
 from tests.test_execucao import carregar, relatorio_de, texto_auditoria
 from tests.test_readme import analise_manual
 
@@ -22,6 +23,17 @@ def findings(n):
         locais = [(a, int(i), int(f or i)) for a, i, f in re.findall(r"([\w./-]+):(\d+)(?:-(\d+))?", campos.get("File", ""))]
         saida.append({"severidade": sev, "ap": ap, "titulo": titulo, "campos": campos, "locais": locais})
     return saida
+
+
+def usos_deprecated(n):
+    """{arquivo: linhas} com datetime.utcnow ou Query.get no código original."""
+    saida = subprocess.run(["git", "grep", "-nE", r"utcnow|\.query\.get\(", COMMIT_ORIGINAL, "--", f"{PROJETOS[n]}/*.py"],
+                           cwd=RAIZ, capture_output=True, text=True, check=True).stdout
+    usos = {}
+    for linha in saida.splitlines():
+        _, caminho, numero, _ = linha.split(":", 3)
+        usos.setdefault(caminho.removeprefix(PROJETOS[n] + "/"), []).append(int(numero))
+    return usos
 
 
 class Relatorios(unittest.TestCase):
@@ -53,6 +65,20 @@ class Relatorios(unittest.TestCase):
         for n in ENTREGUES:
             with self.subTest(projeto=n):
                 self.assertEqual(ler(n).strip().strip("`").strip(), relatorio_de(texto_auditoria(carregar(f"projeto-{n}"))))
+
+    def test_minimos(self):
+        """AUD-05 cada projeto tem 5 ou mais findings, 1 ou mais CRITICAL ou HIGH, e os usos de API deprecated"""
+        self.assertEqual(ENTREGUES, list(PROJETOS))
+        for n in PROJETOS:
+            with self.subTest(projeto=n):
+                achados = findings(n)
+                self.assertGreaterEqual(len(achados), 5)
+                self.assertTrue([f for f in achados if f["severidade"] in ("CRITICAL", "HIGH")])
+        deprecated = next(f for f in findings(3) if f["ap"] == "AP-16")
+        for arquivo, linhas in usos_deprecated(3).items():
+            for linha in linhas:
+                with self.subTest(uso=f"{arquivo}:{linha}"):
+                    self.assertTrue(any(a == arquivo and i <= linha <= j for a, i, j in deprecated["locais"]))
 
     def test_relatorio_financeiro_aberto(self):
         """AUD-09 o relatório do projeto 2 aponta o relatório financeiro sem autenticação"""

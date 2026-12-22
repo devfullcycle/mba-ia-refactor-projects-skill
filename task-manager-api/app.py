@@ -1,34 +1,39 @@
+import logging
+
 from flask import Flask
 from flask_cors import CORS
+
+from config.settings import Settings
 from database import db
+from middlewares.error_handler import register_error_handlers
+from routes.category_routes import category_bp
+from routes.report_routes import report_bp
+from routes.system_routes import system_bp
 from routes.task_routes import task_bp
 from routes.user_routes import user_bp
-from routes.report_routes import report_bp
-import os, sys, json, datetime
 
-app = Flask(__name__)
+HOST = '0.0.0.0'
+PORT = 5000
 
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///tasks.db'
-app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-app.config['SECRET_KEY'] = 'super-secret-key-123'
 
-CORS(app)
-db.init_app(app)
+def create_app(settings=None):
+    settings = settings or Settings.from_env()
 
-app.register_blueprint(task_bp)
-app.register_blueprint(user_bp)
-app.register_blueprint(report_bp)
+    app = Flask(__name__)
+    app.config.from_mapping(settings.to_flask_config())
 
-@app.route('/health')
-def health():
-    return {'status': 'ok', 'timestamp': str(datetime.datetime.now())}
+    CORS(app)
+    db.init_app(app)
+    register_error_handlers(app)
+    for blueprint in (system_bp, task_bp, user_bp, category_bp, report_bp):
+        app.register_blueprint(blueprint)
 
-@app.route('/')
-def index():
-    return {'message': 'Task Manager API', 'version': '1.0'}
+    with app.app_context():
+        db.create_all()
+    return app
 
-with app.app_context():
-    db.create_all()
 
 if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(name)s: %(message)s')
+    application = create_app()
+    application.run(debug=application.debug, host=HOST, port=PORT)

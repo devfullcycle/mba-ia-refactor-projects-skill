@@ -89,10 +89,12 @@ class Aplicacao:
             self.pasta = Path(self.temp.name) / "app"
             copiar(self.projeto, self.versao, self.pasta)
             for nome, dados in self.arquivos.items():
+                (self.pasta / nome).parent.mkdir(exist_ok=True)
                 (self.pasta / nome).write_bytes(dados)
             self.path = preparar_ambiente(self.projeto, self.pasta)
             self.arquivo_log = Path(self.temp.name) / "app.log"
-            for comando in COMANDOS[self.projeto][:-1]:
+            # Um banco recebido pronto não passa pelo seed, que apagaria os dados.
+            for comando in [] if self.arquivos else COMANDOS[self.projeto][:-1]:
                 self._rodar(comando).wait(60)
             self.iniciar()
         except BaseException:
