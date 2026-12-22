@@ -20,7 +20,7 @@ File: <caminho>:<início>-<fim>, <caminho>:<início>-<fim>
 Description: <o que o código faz, citando a função ou rota>
 Impact: <consequência concreta neste projeto>
 Recommendation: <correção e transformação T-NN do playbook>
-Contract: <somente se a correção muda uma resposta: o que muda>
+Contract: <somente se a correção afeta uma resposta: a diferença permitida pelas guidelines, ou o que fica como pendência>
 
 ### [HIGH] AP-08: ...
 

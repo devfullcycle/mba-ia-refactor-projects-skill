@@ -54,11 +54,11 @@ Siga direto para a Fase 2.
 
 ## Fase 2: Auditoria
 
-Leia [catalogo-antipatterns.md](references/catalogo-antipatterns.md) e [template-relatorio.md](references/template-relatorio.md).
+Leia [catalogo-antipatterns.md](references/catalogo-antipatterns.md), [template-relatorio.md](references/template-relatorio.md) e, em [guidelines-mvc.md](references/guidelines-mvc.md), as seções "Preservação do contrato" e "Segurança e configuração".
 
 1. Percorra **cada** anti-pattern do catálogo contra o código, inclusive APIs deprecated. Não pare nos primeiros achados.
 2. Confirme cada suspeita no código e anote arquivo, linha inicial e linha final. Descarte o que não confirmar.
-3. Marque como `Contract:` os findings cuja correção muda uma resposta e diga o que muda.
+3. Marque como `Contract:` os findings cuja correção muda uma resposta. Prometa somente as diferenças permitidas pelas guidelines. Se a correção completa exigir outra mudança, escreva o que será mantido e que o restante ficará como pendência.
 4. Verifique com `git status --short .` se há mudanças pendentes no projeto.
 5. Imprima o relatório completo no formato do template, de CRITICAL a LOW. Confira se as contagens do resumo são iguais às dos findings listados.
 6. Se o projeto não estiver em um repositório git ou tiver mudanças pendentes, avise em uma linha que não será simples desfazer a refatoração.
