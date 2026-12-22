@@ -1,3 +1,75 @@
+# Skill refactor-arch: auditoria e refatoração para MVC
+
+Skill do Claude Code que analisa, audita e refatora projetos backend para o padrão MVC, em qualquer stack. Este repositório contém a skill, os três projetos legados do desafio e os testes que comparam cada projeto refatorado com o original.
+
+O enunciado original está no fim deste arquivo, em [Enunciado do desafio](#enunciado-do-desafio).
+
+## Análise Manual
+
+Problemas encontrados pela leitura do código, antes da criação da skill. As linhas se referem ao commit original `6d1ce62`. O código `AP-NN` identifica o anti-pattern correspondente no catálogo da skill.
+
+### Projeto 1: code-smells-project
+
+API de e-commerce em Python/Flask. O código está dividido em arquivos, mas sem camadas: `models.py` reúne SQL, regra de negócio e formatação de todos os domínios.
+
+| Severidade | Problema | Local | Por que é relevante |
+| --- | --- | --- | --- |
+| CRITICAL | AP-01: SQL montado por concatenação | `models.py:109-111`, `models.py:289-297`, `models.py:47-50` | O login aceita `' OR 1=1 --` como email e autentica sem senha. A mesma falha está em quase todas as consultas. |
+| CRITICAL | AP-05: rotas administrativas sem autenticação | `app.py:47-57`, `app.py:59-78` | Qualquer pessoa pode executar SQL arbitrário ou apagar todas as tabelas com um POST. |
+| CRITICAL | AP-02: chave secreta no código | `app.py:7` | Quem lê o repositório pode forjar qualquer dado assinado com ela, e trocar a chave exige novo deploy. |
+| CRITICAL | AP-04: senhas e chave secreta nas respostas | `models.py:79-86`, `models.py:95-102`, `controllers.py:276-290` | `GET /usuarios` devolve a senha de todos, e `/health` devolve a `secret_key`. |
+| CRITICAL | AP-06: senhas em texto puro | `models.py:126-129`, `database.py:75-79` | Um vazamento do banco expõe todas as senhas, muitas vezes reutilizadas em outros serviços. |
+| HIGH | AP-08: conexão global compartilhada entre threads | `database.py:4-10` | Requisições simultâneas dividem a mesma transação, e uma pode confirmar dados parciais da outra. |
+| HIGH | AP-10: pedido gravado em várias etapas sem rollback | `models.py:148-168` | Uma falha no meio deixa pedido e estoque inconsistentes na conexão, prontos para a próxima confirmação. |
+| HIGH | AP-07: regra de negócio fora do lugar | `models.py:256-262`, `controllers.py:208-210` | O desconto fica no acesso a dados, e as notificações ficam no controller. Nenhum dos dois pode ser testado sozinho. |
+| MEDIUM | AP-12: consultas N+1 na listagem de pedidos | `models.py:187-199`, `models.py:219-231` | Há uma consulta por pedido e outra por item, então o tempo cresce com o volume de vendas. |
+| MEDIUM | AP-14: código duplicado | `models.py:171-201`, `models.py:203-233` | As duas listagens de pedidos são iguais, exceto pelo filtro. Uma correção pode ser feita em só uma delas. |
+| MEDIUM | AP-13: validação incompleta na atualização | `controllers.py:81-90` | O PUT aceita nome vazio e categoria inexistente, que o POST recusa. |
+| MEDIUM | AP-15: tratamento de erro repetido que expõe a exceção | `controllers.py:10-12`, `controllers.py:21-22` | Cada handler repete o bloco e devolve ao cliente o texto interno do erro. |
+| LOW | AP-17: faixas de desconto como magic numbers | `models.py:257-262` | Os limites 10000, 5000 e 1000 não têm nome, e a regra comercial fica escondida. |
+| LOW | AP-18: import sem uso e `print` como log | `models.py:2`, `controllers.py:8`, `controllers.py:57` | Não há nível nem formato de log, o que dificulta investigar problemas em produção. |
+
+### Projeto 2: ecommerce-api-legacy
+
+API de cursos em Node.js/Express, com checkout. A classe `AppManager` concentra banco, rotas e regras de negócio.
+
+| Severidade | Problema | Local | Por que é relevante |
+| --- | --- | --- | --- |
+| CRITICAL | AP-02: credenciais de produção no código | `src/utils.js:1-7` | A senha do banco e a chave do gateway de pagamento ficam expostas a quem acessa o repositório. |
+| CRITICAL | AP-04: cartão e chave do gateway no log | `src/AppManager.js:45` | O número completo do cartão é gravado em texto puro a cada checkout. |
+| CRITICAL | AP-03: God Class | `src/AppManager.js:4-139` | Uma classe cria o banco, define rotas, cobra e gera relatório. Nada pode ser testado de forma isolada. |
+| CRITICAL | AP-06: hash de senha caseiro | `src/utils.js:17-23`, `src/AppManager.js:68` | O resultado repete os 2 primeiros caracteres em base64, então senhas com o mesmo início colidem. Sem senha, usa `123456`. |
+| HIGH | AP-10: checkout sem transação e exclusão com órfãos | `src/AppManager.js:50-63`, `src/AppManager.js:131-137` | Se o pagamento falha, a matrícula permanece. A exclusão deixa matrículas sem usuário, como a própria mensagem admite. |
+| HIGH | AP-11: relatório financeiro aberto | `src/AppManager.js:80-129` | Qualquer pessoa vê nomes de alunos e valores pagos. |
+| HIGH | AP-08: estado global mutável | `src/utils.js:9-15` | O cache cresce sem limite e nunca é lido. |
+| MEDIUM | AP-12: consultas N+1 no relatório | `src/AppManager.js:89-127` | Há consultas por curso, matrícula, usuário e pagamento, controladas por contadores manuais. |
+| MEDIUM | AP-13: tipos não validados no checkout | `src/AppManager.js:29-35`, `src/AppManager.js:46` | Um `card` numérico lança exceção dentro do callback e derruba o servidor. |
+| MEDIUM | AP-15: erros ignorados | `src/AppManager.js:57-60`, `src/AppManager.js:92-93`, `src/AppManager.js:133-136` | A exclusão responde sucesso mesmo quando falha. |
+| LOW | AP-17: nomes sem significado | `src/AppManager.js:29-33` | `u`, `e`, `p` e `cc` obrigam o leitor a deduzir cada valor. |
+| LOW | AP-18: código morto | `src/utils.js:10`, `src/AppManager.js:2` | `totalRevenue` é exportado e importado, mas nunca usado. |
+
+### Projeto 3: task-manager-api
+
+API de tarefas em Python/Flask. Já tem `models/`, `routes/`, `services/` e `utils/`, mas as rotas concentram validação, regra de negócio e serialização.
+
+| Severidade | Problema | Local | Por que é relevante |
+| --- | --- | --- | --- |
+| CRITICAL | AP-06: senhas em MD5 sem salt | `models/user.py:27-32` | MD5 é rápido e tem tabelas prontas, então senhas curtas são recuperadas em segundos. |
+| CRITICAL | AP-04: hash da senha nas respostas | `models/user.py:16-25`, `routes/user_routes.py:207-211` | Consulta, cadastro, edição e login devolvem o hash ao cliente. |
+| CRITICAL | AP-02: credenciais no código | `app.py:13`, `services/notification_service.py:7-10` | A chave secreta e a senha do email ficam no histórico do repositório. |
+| HIGH | AP-07: regra de negócio nas rotas | `routes/report_routes.py:12-101`, `routes/task_routes.py:85-154` | A rota calcula, valida, grava e formata. A camada de serviço existe, mas não participa. |
+| MEDIUM | AP-12: consultas N+1 | `routes/task_routes.py:41-57`, `routes/report_routes.py:55-61` | A listagem busca usuário e categoria a cada tarefa. |
+| MEDIUM | AP-14: cálculo de atraso duplicado | `routes/task_routes.py:30-39`, `routes/task_routes.py:71-80`, `routes/user_routes.py:171-180` | `Task.is_overdue` já faz o mesmo e não é usado. |
+| MEDIUM | AP-16: APIs deprecated | `models/task.py:15-16`, `routes/task_routes.py:67` | `datetime.utcnow` está deprecated desde o Python 3.12, e `Query.get` é legado no SQLAlchemy 2. |
+| MEDIUM | AP-15: `except` genérico que esconde o erro | `routes/task_routes.py:62-63`, `routes/user_routes.py:130-132` | A falha vira um 500 sem nenhum registro da causa. |
+| MEDIUM | AP-13: validação ausente em categorias | `routes/report_routes.py:196-202` | O PUT aceita nome nulo e cor inválida, e falha sem corpo JSON. |
+| LOW | AP-17: valores repetidos em vez de constantes | `routes/task_routes.py:96-100`, `routes/task_routes.py:110-114` | `utils/helpers.py` já define esses limites, mas as rotas usam números soltos. |
+| LOW | AP-18: imports sem uso | `app.py:7`, `routes/task_routes.py:7`, `utils/helpers.py:3-7` | Escondem as dependências reais de cada módulo. |
+
+---
+
+# Enunciado do desafio
+
 # Criação de Skills — Refatoração Arquitetural Automatizada
 
 Ao longo do curso você aprendeu o que são Skills e como elas permitem que um agente de IA atue como um especialista em tarefas específicas. Agora imagine o seguinte cenário: você herdou 3 projetos legados com problemas de arquitetura, segurança e qualidade de código. Revisar e corrigir tudo manualmente levaria dias.

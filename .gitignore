@@ -10,3 +10,17 @@ venv/
 # SQLite
 *.db
 instance/
+
+# Anotações pessoais
+/anotacoes/
+
+# Ferramentas de agentes e specs (somente na raiz; a skill de cada projeto é versionada)
+/.agents/
+/.claude/
+/.cursor/
+/.windsurf/
+/.specs/
+
+# IDE e cache dos testes
+/.idea/
+/tests/.cache/
