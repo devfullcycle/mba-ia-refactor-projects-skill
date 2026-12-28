@@ -1,0 +1,4 @@
+interface:
+  display_name: "Refactor Arch"
+  short_description: "Auditoria e refatoração arquitetural guiada"
+  default_prompt: "Use $refactor-arch para analisar este projeto passo a passo e pare no briefing antes de modificar o código."

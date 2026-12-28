@@ -1,0 +1,40 @@
+{
+  "project": "ecommerce-api-legacy",
+  "revision": "d61895d5c5e000c750c875a5b1069f8d68b109a8",
+  "classification": "CONFIRMADO_POR_LEITURA",
+  "inventory": {
+    "eligible_files": 7,
+    "source_files_analyzed": 3,
+    "source_languages": {"JavaScript": 3},
+    "files": ["README.md", "api.http", "package.json", "package-lock.json", "src/app.js", "src/AppManager.js", "src/utils.js"],
+    "excluded": [".agents/", "node_modules/", "generated audit artifacts", "ignored files", "sibling projects"]
+  },
+  "stack": {
+    "module_system": "CommonJS",
+    "observed_runtime": "Node.js v22.23.5",
+    "observed_package_manager": "npm 10.9.9",
+    "express": {"declared": "^4.18.2", "locked_and_loaded": "4.22.1"},
+    "sqlite3": {"declared": "^5.1.6", "locked_and_loaded": "5.1.7"},
+    "declared_scripts": {"start": "node src/app.js"},
+    "build_script": null,
+    "test_script": null,
+    "evidence": ["package.json:5-12", "package-lock.json:641", "package-lock.json:2021"]
+  },
+  "domain": {
+    "description": "API de LMS com checkout de cursos, matrículas, pagamentos simulados, relatório e exclusão de usuário",
+    "evidence": ["README.md:3", "src/AppManager.js:12-21", "api.http:3-31"]
+  },
+  "architecture": {
+    "style": "monólito Express com coordenação centralizada",
+    "entry_point": "src/app.js:5-14",
+    "components": ["src/app.js", "src/AppManager.js", "src/utils.js"],
+    "routes": [
+      {"method": "POST", "path": "/api/checkout", "evidence": "src/AppManager.js:28"},
+      {"method": "GET", "path": "/api/admin/financial-report", "evidence": "src/AppManager.js:80"},
+      {"method": "DELETE", "path": "/api/users/:id", "evidence": "src/AppManager.js:131"}
+    ],
+    "persistence": {"engine": "SQLite", "storage": "memory", "tables": ["users", "courses", "enrollments", "payments", "audit_logs"], "evidence": "src/AppManager.js:7-21"},
+    "payment": {"implementation": "simulação local", "evidence": "src/AppManager.js:43-48"}
+  },
+  "unverified_at_discovery": ["boot and HTTP responses", "runtime write-failure behavior", "external infrastructure outside this repository"]
+}
