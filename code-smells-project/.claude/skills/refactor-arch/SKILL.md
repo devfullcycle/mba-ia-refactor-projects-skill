@@ -13,6 +13,29 @@ Takes a backend project from its current state to MVC in three sequential phases
 
 The phases depend on each other: the audit uses the responsibility map from Phase 1, and the refactoring fixes only what the approved report lists. Run them in order, without skipping any.
 
+## Progress checklist
+
+Copy this checklist into your response and mark each item as it is completed:
+
+```
+Phase 1: Analysis
+- [ ] Stack, database and domain identified
+- [ ] Endpoint inventory and responsibility map complete
+- [ ] Summary printed
+
+Phase 2: Audit
+- [ ] All catalog items checked
+- [ ] Report written, checked and saved
+- [ ] Confirmation received from the user
+
+Phase 3: Refactoring
+- [ ] Baseline of all endpoints recorded, before any edit
+- [ ] Approved findings fixed, or listed as pending
+- [ ] Validation subagent: application starts with the original command
+- [ ] Validation subagent: all endpoints compared with the baseline
+- [ ] Completion criteria checked and final summary printed
+```
+
 ## Principles
 
 - **The project is the current directory**, unless the user names another one. Do not read or change sibling projects.
@@ -24,7 +47,7 @@ The phases depend on each other: the audit uses the responsibility map from Phas
 
 ## References
 
-Read each file in full when its phase starts, not before: this keeps the context free for the project's code.
+Read each file when its phase starts, not before: this keeps the context free for the project's code. Read them in full, except the playbook, which is long and read by section.
 
 | File | Phase | Content |
 |---|---|---|
@@ -56,12 +79,12 @@ If no backend application is found, say so and stop.
 
 Start only after an explicit confirmation given after the report was shown.
 
-1. Read `references/refactoring-playbook.md` and go back to `references/architecture-guidelines.md`.
+1. Go back to `references/architecture-guidelines.md`. From `references/refactoring-playbook.md`, read the "How to use" section and only the `T-NN` sections that match the approved findings, plus any other `T-NN` they mention. To locate them: `grep -n "^### T-" <skill directory>/references/refactoring-playbook.md`.
 2. If the code changed since the audit, recheck the affected findings.
-3. **Record the baseline** before editing anything, as described in the Validation section of the guidelines. Without it there is no way to prove that the behavior was preserved.
+3. **Record the baseline** yourself before editing anything, as described in the Validation section of the guidelines: a replay script and a file with the original responses. Without it there is no way to prove that the behavior was preserved.
 4. Refactor in the guidelines' execution order. For each finding `AP-NN`, apply the transformation `T-NN`, adapted to the project. Keep the application running at the end of each step.
-5. **Validate** against the baseline: the application starts with its original command and every endpoint in the inventory is compared.
-6. If something fails, fix it and repeat the validation. If you cannot fix it, list it under `Pending`; do not hide it.
+5. **Validate with a subagent.** Start one with the prompt in the Validation section of the guidelines. It runs the replay script on the refactored code and returns only the differences. This keeps server logs and responses out of your context, and the check is done by someone who did not write the code.
+6. The subagent only reports; you fix. After each round of fixes, start a new validation, until no unapproved difference remains. If you cannot fix something, list it under `Pending`; do not hide it.
 7. Go through the completion criteria and print the final summary, both defined in the guidelines.
 
 When checking Git before starting, ignore the audit report itself and this skill's folder. Do not commit: the user reviews the diff first.

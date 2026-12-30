@@ -134,32 +134,75 @@ Work in small steps, with the application running at the end of each one:
 6. Routes and serializers.
 7. Error handling, authentication and logging.
 8. Cleanup: names, constants, dead code. Delete old files only when nothing imports them anymore.
-9. Final validation.
+9. Final validation, done by a subagent.
 
 Do not commit unless the user asks.
 
 ## Validation
 
-**Before refactoring**, run a copy of the project in a temporary directory, with its own database and a free port, and call **all** endpoints in the Phase 1 inventory. Include at least one success case and one error case per endpoint. Save the method, path, request body, status and response structure.
+### Before refactoring: record the baseline
 
-**After refactoring**, repeat the same calls, in the same order and with the database in the same initial state, and compare:
+The main agent does this step. Create a working directory **outside the project** with:
+
+- **A copy of the original project**, with its own database, running on a free port.
+- **A replay script** that receives the base URL and the output file and calls **all** endpoints in the Phase 1 inventory, in a fixed order, with at least one success case and one error case each.
+- **The baseline file** written by the script: method, path, request body, status and response body of each call.
+
+Send the output to files and read only a summary (calls made, status codes). Check that no endpoint in the inventory is missing. Keep the script and the baseline until the end of Phase 3.
+
+### After refactoring: validate with a subagent
+
+If routes now require authentication, first extend the script: keep the original calls and add the same calls with a valid token. Do not change it in any other way.
+
+Start a general-purpose subagent with this prompt. It does not see the conversation, so fill in every field:
+
+```
+Validate a refactoring by comparing the application's behavior with a recorded baseline.
+
+Refactored project: <absolute path>
+Start command: <command>
+Port and environment variables: <values or how to set them>
+Initial database state: <how to recreate it, e.g. seed command>
+Replay script: <absolute path and usage>
+Baseline file: <absolute path>
+Approved contract changes: <list from the report, or "None">
+Test command: <command, or "None">
+
+1. Copy the refactored project to a new temporary directory and work only there. Do not edit the project, the script or the baseline, and do not fix anything you find.
+2. Start the application with the start command, on a free port, with the database in the initial state.
+3. Run the replay script and compare the result with the baseline: status, field names, structure and stable values. Ignore generated ids, dates and tokens. Compare calls made with a token to the original call without one.
+4. Start the application again without a .env file and note what happens.
+5. Run the tests, if there is a command.
+6. Stop only the processes you started and remove your temporary copy.
+
+Report only:
+- Boot: ok or failed, with the relevant error lines and new warnings
+- Boot without .env: result
+- Endpoints: <same>/<total>
+- Differences: method, path, expected, received, and whether it matches an approved contract change
+- Tests: result
+- Not validated: what could not be run and why
+Do not include full logs or full responses.
+```
+
+If subagents are not available, follow the same prompt yourself.
+
+### Handling the result
 
 | Result | Action |
 |---|---|
 | Same | Continue |
 | Different and listed under `Contract changes` | Continue and record it |
-| Different and not listed | Regression: fix it and repeat the validation |
+| Different and not listed | Regression: fix it and start a new validation |
 
-Compare the structure and the stable values, ignoring generated ids, dates and tokens.
-
-Also check that:
+Also required:
 
 - The application starts with the original command, with no new errors or warnings.
 - Startup works without `.env`: either there is a safe development default, or the message says which variable is missing.
 - Existing tests pass, if any.
-- The catalog searches no longer find the fixed findings.
+- The catalog searches no longer find the fixed findings. Run these yourself.
 
-Stop only the processes you started and remove the temporary copy.
+When everything is done, stop only the processes you started and remove the working directory.
 
 If running is not possible (unavailable dependency or external service), say what was not validated. Never mark `✓` on something that was not run.
 
