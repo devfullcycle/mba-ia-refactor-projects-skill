@@ -74,3 +74,33 @@ Em alguns trechos do código, existem condicionais verbosas que poderiam ser sim
 #### dependências sem uso
 
 Existem dependências adicionadas ao projeto como por exemplo `marshmallow` que não estão sendo utilizadas em nenhum lugar do código.
+
+
+## Construção da Skill
+
+*Decisões de design: como estruturou o SKILL.md e os arquivos de referência*
+
+Assim como foi requisitado, a skill foi incluída dentro de cada pasta do projeto.
+Resolvi manter a SKILL em um único arquivo, com os principais passos para análise, auditoria e refatoração.
+Dentro da pasta da SKILL, criei uma pasta `references` com os arquivos de referência que são utilizados durante a execução da skill.
+Cada referência tem um propósito específico, com arquivos de 98 linhas a 782 linhas.
+Para a construção foi utilizado a documentação em https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices como referência de melhores práticas para construção de skills.
+Além disso, foi adicionado a utilização subagents para aproveitar melhor o contexto e utilização do context7 mcp para identificar a documentação atualizada dos componentes.
+
+*Quais anti-patterns incluiu no catálogo e por quê*
+
+Adicionei não apenas os anti-patterns que encontrei na análise manual, mas também vários outros que foram identificados no projeto, para garantir a correta classificação de problemas. Não todos os problemas estão na seção anti-patterns, apenas exemplos de problemas.
+
+*Como garantiu que a skill é agnóstica de tecnologia*
+
+No arquivo `SKILL.md` já deixa claro que a skill é agnóstica de tecnologia, e que deve se adaptar ao projeto. Além disso, os exemplos de código são apenas ilustrativos, e não devem ser seguidos como regra.
+A consulta na documentação do mcp context7 deve ser obrigatória para garantir que a skill está atualizada com as melhores práticas e padrões de desenvolvimento.
+
+*Desafios encontrados e como resolveu*
+
+Sem o context7, a skill encontrou problemas inexistentes como por exemplo, deprecated methods que não estavam deprecated devido a versão do framework.
+Fazer todo o proecesso em um único arquivo, estava sendo inviável, e por isso foi necessário quebrar em arquivos de referência para facilitar a manutenção e atualização da skill.
+
+## Resultados
+
+## Como Executar

@@ -76,6 +76,28 @@ function loadConfig(env = process.env) {
 }
 ```
 
+**Load the `.env` file.** Reading `process.env` or `os.environ` does not read the file. Unless the framework or the start command already does it, load it in the entry point, before the config is read:
+
+```javascript
+const fs = require("node:fs");
+const path = require("node:path");
+
+const envFile = path.join(__dirname, ".env");
+if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
+```
+
+```python
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).with_name(".env"))
+```
+
+- Point to the project root, where `.env.example` is: adjust the path if the entry point is in a subdirectory such as `src/`.
+- `process.loadEnvFile` requires Node.js 20.12 or later; in older versions, use the `dotenv` package. In Python, add `python-dotenv` to the manifest, pinned like the other dependencies.
+- The file is optional, and variables already set in the environment take precedence over it. Both examples behave this way.
+- Explain in the project's README how to create `.env` from `.env.example`.
 - In development, a missing signing key can be generated at startup (`secrets.token_hex(32)`), with a warning in the log.
 - Create `.env.example` with names only and confirm that `.env` is in `.gitignore`.
 - Warn the user: secrets that were ever in Git remain in its history and must be rotated.

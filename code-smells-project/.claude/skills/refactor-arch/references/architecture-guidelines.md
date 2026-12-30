@@ -171,12 +171,13 @@ Test command: <command, or "None">
 1. Copy the refactored project to a new temporary directory and work only there. Do not edit the project, the script or the baseline, and do not fix anything you find.
 2. Start the application with the start command, on a free port, with the database in the initial state.
 3. Run the replay script and compare the result with the baseline: status, field names, structure and stable values. Ignore generated ids, dates and tokens. Compare calls made with a token to the original call without one.
-4. Start the application again without a .env file and note what happens.
+4. In your copy, test the .env file: start the application once with a .env that sets a different port, without exporting any variable, and check that it uses that port. Then start it without a .env file and note what happens.
 5. Run the tests, if there is a command.
 6. Stop only the processes you started and remove your temporary copy.
 
 Report only:
 - Boot: ok or failed, with the relevant error lines and new warnings
+- Boot with .env: whether the values in the file were used
 - Boot without .env: result
 - Endpoints: <same>/<total>
 - Differences: method, path, expected, received, and whether it matches an approved contract change
@@ -198,6 +199,7 @@ If subagents are not available, follow the same prompt yourself.
 Also required:
 
 - The application starts with the original command, with no new errors or warnings.
+- The application loads `.env` by itself with the original start command, if the project has a `.env.example`.
 - Startup works without `.env`: either there is a safe development default, or the message says which variable is missing.
 - Existing tests pass, if any.
 - The catalog searches no longer find the fixed findings. Run these yourself.
@@ -208,7 +210,7 @@ If running is not possible (unavailable dependency or external service), say wha
 
 ## Completion criteria
 
-- [ ] Configuration is centralized, with no secrets in the code
+- [ ] Configuration is centralized, with no secrets in the code, and `.env` is loaded at startup
 - [ ] Models concentrate data access and know nothing about HTTP
 - [ ] Controllers have no SQL, ORM calls or business calculations
 - [ ] Routes only bind paths to controllers
