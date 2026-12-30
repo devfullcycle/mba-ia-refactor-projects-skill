@@ -46,7 +46,8 @@ git ls-files 2>/dev/null || find . -type f -not -path '*/node_modules/*' -not -p
 | `*.csproj` | C# | Microsoft.AspNetCore |
 
 - **No manifest:** use the predominant file extension and the imports.
-- **Version:** prefer the lockfile. If there is only a range (`^4.18.2`), report the range as is.
+- **Version:** prefer the lockfile. If there is only a range (`^4.18.2`), report the range as is. Record the version of the language and of every dependency the code imports: Phase 2 needs them to consult the right documentation.
+- **Language version:** look in the manifest (`engines`, `requires-python`), `.python-version`, `.nvmrc` or `Dockerfile`. If it is not declared, use the version installed on the machine and say so.
 - **Several manifests:** treat each one as a project and ask which to analyze.
 - **Stack not in the table:** follow the same steps (manifest, imports, route registration). The table is a shortcut, not a limit.
 
@@ -121,9 +122,9 @@ Print exactly in this format:
 ================================
 PHASE 1: PROJECT ANALYSIS
 ================================
-Language:      <language>
+Language:      <language and version>
 Framework:     <framework and version>
-Dependencies:  <relevant dependencies, excluding the framework>
+Dependencies:  <relevant dependencies and versions, excluding the framework>
 Domain:        <description> (<entities>)
 Architecture:  <classification> — <one-sentence justification>
 Source files:  <N> files analyzed

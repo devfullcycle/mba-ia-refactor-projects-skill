@@ -13,6 +13,7 @@ Each transformation `T-NN` fixes the anti-pattern `AP-NN` with the same number i
 ## How to use
 
 - The examples use Python/Flask or Node.js/Express and a fictitious domain. **Copy the idea, not the code:** adapt it to the project's language, libraries and names.
+- The library APIs in the examples may not match the project's version. Use the ones confirmed in Context7.
 - Apply only the transformations that have a matching finding in the approved report.
 - Items marked **Contract** change what the client sees and must be listed under `Contract changes` in the report.
 

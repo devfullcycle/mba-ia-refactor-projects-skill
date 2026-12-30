@@ -263,10 +263,12 @@ scan "BEGIN|transaction|rollback|commit\(|FOREIGN KEY|REFERENCES|ForeignKey"
 ### AP-15: Deprecated APIs
 
 **Procedure**
-1. Find the version of the language and libraries (Phase 1).
-2. Look for the items in the table.
-3. When possible, run with warnings enabled: `python -W default`, `node --trace-deprecation`.
-4. For libraries not in the table, check the documentation for the version in use. Do not call something deprecated without a source or a warning.
+1. Take the versions of the language, framework and dependencies from Phase 1.
+2. Consult Context7 for the deprecated APIs of each one, as described in the documentation lookup reference, and search the code for them.
+3. Run the searches below. The table lists common cases and is only a starting point: confirm in Context7 that each one found is deprecated in the project's version.
+4. When possible, run with warnings enabled: `python -W default`, `node --trace-deprecation`.
+
+Do not call something deprecated without a source: the documentation or a runtime warning.
 
 | Stack | Deprecated | Modern replacement |
 |---|---|---|
