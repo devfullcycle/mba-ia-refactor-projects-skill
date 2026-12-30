@@ -1,0 +1,184 @@
+# MVC architecture guidelines (Phase 3)
+
+Defines the target architecture and how to validate the result.
+
+## Contents
+
+- Layers and responsibilities
+- Dependency rule
+- Where each thing goes
+- Directory structure
+- Adapting to the starting point
+- Preserving the contract
+- Execution order
+- Validation
+- Completion criteria
+
+## Layers and responsibilities
+
+| Layer | Does | Does not |
+|---|---|---|
+| **Config** | Read and validate environment variables in one place | Contain secrets or business rules |
+| **Models** | Data access, entities and each entity's own rules | Know about HTTP, build responses, send notifications |
+| **Controllers** | Coordinate the flow: validate input, call models or services and choose the outcome | Contain SQL, ORM calls or business calculations |
+| **Views/Routes** | Bind method and path to a controller; define the response format | Contain validation, business rules or data access |
+| **Middlewares** | Error handling, authentication, request logging | Contain rules of a specific domain |
+| **Services** (optional) | Rules spanning several entities, transactions and external integrations | Know about HTTP |
+| **Entry point** | Assemble the application: create dependencies, register routes and middlewares, start | Contain logic |
+
+In a JSON API, the View is the representation of the response: routes plus serializers.
+
+**When to create a service:** the flow writes to more than one entity, calls an external system or has a rule worth testing in isolation. Simple CRUD goes from controller to model. Do not create services that only forward calls.
+
+## Dependency rule
+
+```
+routes → controllers → services (if any) → models → database
+```
+
+- Each layer only knows the ones to its right. A model never imports a controller.
+- Request and response objects do not go past the controller.
+- External dependencies (connection, gateway, email) arrive by parameter or constructor and are created in the entry point.
+- Config is read in the entry point and passed on.
+
+## Where each thing goes
+
+| Code found | Destination |
+|---|---|
+| SQL or ORM call | `models/` |
+| Check for required field, type or range | Validator called by the controller |
+| "Is it overdue?", "can it be canceled?" | Model method |
+| Order total, discount, stock deduction | `services/` |
+| Record-to-response conversion | Serializer (`views/` or a model method without sensitive fields) |
+| Email, SMS, payment | `services/`, behind an injected interface |
+| `CREATE TABLE` and connection | Database module |
+| Initial data | Separate seed script; keep the automatic run if the application relied on it |
+| Domain constants | Next to the model that uses them |
+
+## Directory structure
+
+Reference structure. Create only the directories that will have content.
+
+```
+<root>/
+├── <original entry point>      # same start command
+├── .env.example                # variable names, no real values
+└── src/
+    ├── config/
+    ├── models/
+    ├── services/               # optional
+    ├── controllers/
+    ├── views/ or routes/
+    ├── middlewares/
+    └── app.<ext>               # assembles the application
+```
+
+- One file per domain in each layer, following the language's convention: `book_model.py`, `book.model.js`, `BookController.java`.
+- If the framework has its own structure (Rails, Django, Laravel, Spring, NestJS), follow it and apply only the responsibilities in the table above.
+- Keep the language and naming style already used in the project.
+
+## Adapting to the starting point
+
+| Phase 1 classification | Strategy |
+|---|---|
+| Monolithic | Create the full structure and move the code by domain |
+| Partially layered | Keep existing directories and names, create only the missing layers and move only what is in the wrong place |
+| MVC | Do not restructure; fix individual findings |
+
+In a partially layered project, do not move code to `src/` just to match the reference tree. If a correct but unused function already exists, start using it instead of creating another.
+
+## Preserving the contract
+
+For valid requests, these must stay the same: method, path, field names, HTTP status and response structure.
+
+**Changes allowed without extra approval**
+- Invalid input that caused a 500 now returns a 4xx.
+- An internal error message becomes generic.
+
+**Changes that must be listed under `Contract changes` in the approved report**
+- Removing a password, hash or secret from responses.
+- Rejecting with a 4xx incorrect input that used to be accepted.
+- Requiring authentication on a previously open route.
+- Removing an endpoint that runs arbitrary SQL or code.
+- Changing the error or date format.
+
+If a contract change comes up that is not in the approved report, ask before applying it.
+
+**Existing data:** do not delete or recreate the user's database. If a format changes (e.g. password hash), accept the old one and convert gradually.
+
+**Dependencies:** prefer what is already installed or the standard library. If a new package is needed, add it to the manifest and tell the user.
+
+## Execution order
+
+Work in small steps, with the application running at the end of each one:
+
+1. Check that Git is clean. If there are uncommitted changes, tell the user before continuing.
+2. Record the current behavior (see Validation).
+3. Config and entry point.
+4. Database and models, one domain at a time.
+5. Services and controllers.
+6. Routes and serializers.
+7. Error handling, authentication and logging.
+8. Cleanup: names, constants, dead code. Delete old files only when nothing imports them anymore.
+9. Final validation.
+
+Do not commit unless the user asks.
+
+## Validation
+
+**Before refactoring**, run a copy of the project in a temporary directory, with its own database and a free port, and call **all** endpoints in the Phase 1 inventory. Include at least one success case and one error case per endpoint. Save the method, path, request body, status and response structure.
+
+**After refactoring**, repeat the same calls, in the same order and with the database in the same initial state, and compare:
+
+| Result | Action |
+|---|---|
+| Same | Continue |
+| Different and listed under `Contract changes` | Continue and record it |
+| Different and not listed | Regression: fix it and repeat the validation |
+
+Compare the structure and the stable values, ignoring generated ids, dates and tokens.
+
+Also check that:
+
+- The application starts with the original command, with no new errors or warnings.
+- Startup works without `.env`: either there is a safe development default, or the message says which variable is missing.
+- Existing tests pass, if any.
+- The catalog searches no longer find the fixed findings.
+
+Stop only the processes you started and remove the temporary copy.
+
+If running is not possible (unavailable dependency or external service), say what was not validated. Never mark `✓` on something that was not run.
+
+## Completion criteria
+
+- [ ] Configuration is centralized, with no secrets in the code
+- [ ] Models concentrate data access
+- [ ] Controllers have no SQL, ORM calls or business calculations
+- [ ] Routes only bind paths to controllers
+- [ ] Error handling is centralized
+- [ ] Entry point is clear and the start command is preserved
+- [ ] Application starts without errors
+- [ ] All endpoints in the inventory were compared
+- [ ] Each finding in the report is fixed or listed as pending, with the reason
+
+Print at the end:
+
+```
+================================
+PHASE 3: REFACTORING COMPLETE
+================================
+## New Project Structure
+<directory tree>
+
+## Validation
+  <✓ or ✗> Application boots without errors
+  <✓ or ✗> Endpoints: <n>/<total> respond as before
+  <✓ or ✗> Findings resolved: <n>/<total>
+
+## Contract changes applied
+<list or "None.">
+
+## Pending
+<unresolved findings and reason, or "None.">
+================================
+```
