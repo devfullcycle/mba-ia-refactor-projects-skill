@@ -6,7 +6,7 @@ Each transformation `T-NN` fixes the anti-pattern `AP-NN` with the same number i
 
 - How to use
 - CRITICAL: T-01 parameterized queries · T-02 environment config · T-03 safe serialization · T-04 password hashing · T-05 real authentication · T-06 split the God Class
-- HIGH: T-07 extract business rules · T-08 dependency injection · T-09 secure configuration
+- HIGH: T-07 move logic to the right layer · T-08 dependency injection · T-09 secure configuration
 - MEDIUM: T-10 eliminate N+1 · T-11 central validation · T-12 centralized errors · T-13 remove duplication · T-14 transaction · T-15 update APIs
 - LOW: T-16 constants · T-17 names · T-18 dead code · T-19 logging · T-20 simplify conditionals
 
@@ -245,9 +245,9 @@ function buildApp({ express, db, asyncHandler }) {
 
 ## HIGH
 
-### T-07: Extract business rules
+### T-07: Move logic to the right layer
 
-**Before**
+**Business rules: before**
 ```python
 def close_invoice(request, db):
     items = request.get_json()["items"]
@@ -259,7 +259,7 @@ def close_invoice(request, db):
     return {"total": total}, 201
 ```
 
-**After**
+**Business rules: after**
 ```python
 DISCOUNT_THRESHOLD = 1000
 DISCOUNT_RATE = 0.10
@@ -289,6 +289,37 @@ class InvoiceController:
         return self.service.close(payload["items"]), 201
 ```
 
+**Data access: before**
+```python
+def register_book_routes(app, db):
+    @app.get("/books/available")
+    def available_books():
+        rows = db.execute("SELECT id, title FROM books WHERE stock > 0").fetchall()
+        return {"books": [dict(row) for row in rows]}
+```
+
+**Data access: after**
+```python
+class BookModel:
+    def __init__(self, db):
+        self.db = db
+
+    def find_available(self):
+        return self.db.execute("SELECT id, title FROM books WHERE stock > 0").fetchall()
+
+class BookController:
+    def __init__(self, book_model):
+        self.book_model = book_model
+
+    def available(self):
+        return {"books": [dict(row) for row in self.book_model.find_available()]}
+
+def register_book_routes(app, controller):
+    app.add_url_rule("/books/available", "available_books", controller.available)
+```
+
+- With an ORM the move is the same: `Book.query...` or `session.execute(...)` goes into a model method named after what it returns.
+- A model that builds responses goes the other way: it returns data or raises a domain error, and the controller or error handler (T-12) picks the status.
 - Move the rule without changing the result, including rounding and boundaries (`>` or `>=`). If the rule looks wrong, report it instead of silently fixing it.
 
 ### T-08: Dependency injection instead of global state
@@ -336,6 +367,8 @@ class BookModel:
 
 - Use one connection per request or a pool; in the entry point, `BookModel(get_db)`.
 - **`:memory:` database:** each new connection creates an empty database. Keep a single connection, created in the entry point and injected.
+- **Branching by type (OCP):** when AP-08 reports it, replace the chain with a map such as `NOTIFIERS = {"email": send_email, "sms": send_sms}`. A new case becomes a new entry. Keep the original behavior for unknown types.
+- **LSP and ISP:** prefer composition to a subclass that disables inherited behavior, and pass only the function or object the consumer uses.
 - Global cache that is never read: remove it. If it is read: wrap it in a class with a size limit.
 
 ### T-09: Secure runtime configuration

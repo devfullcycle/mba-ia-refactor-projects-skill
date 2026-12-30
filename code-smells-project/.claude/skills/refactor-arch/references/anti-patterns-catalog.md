@@ -7,7 +7,7 @@ Each anti-pattern `AP-NN` has a transformation `T-NN` with the same number in th
 - How to use
 - Severity scale
 - CRITICAL: AP-01 injection · AP-02 hardcoded credentials · AP-03 sensitive data exposure · AP-04 insecure passwords · AP-05 fake or missing authentication · AP-06 God Class
-- HIGH: AP-07 business rules in the wrong layer · AP-08 global state and coupling · AP-09 insecure configuration
+- HIGH: AP-07 logic in the wrong layer · AP-08 global state and coupling · AP-09 insecure configuration
 - MEDIUM: AP-10 N+1 · AP-11 validation · AP-12 error handling · AP-13 duplication · AP-14 writes without a transaction · AP-15 deprecated APIs
 - LOW: AP-16 magic numbers · AP-17 poor names · AP-18 dead code · AP-19 print as logging · AP-20 verbose conditionals
 
@@ -134,9 +134,11 @@ The last search should find the code that **verifies** access. No results, or on
 
 ## HIGH
 
-### AP-07: Business rules in the wrong layer
+### AP-07: Logic in the wrong layer
 
 **Signs**
+- Route or controller that runs SQL or ORM calls directly, even when a models layer exists.
+- Model that knows about HTTP: reads the request, builds a response or chooses a status code.
 - Route or controller with calculations, pricing policy, status transitions or approval decisions.
 - Handler that does parsing, validation, business rules, persistence and response in sequence.
 - Data access function that also applies a discount, tax or policy.
@@ -144,7 +146,16 @@ The last search should find the code that **verifies** access. No results, or on
 
 **Quick test:** can the rule be tested without HTTP and without a database? If not, it is a finding.
 
-**Do not flag:** a short handler that validates, calls a function and responds.
+**Search**
+```bash
+scan "\.query\b|session\.(add|get|delete|commit|execute)|\.execute\(|db\.(run|get|all|each)\(" | grep -iE "^[^:]*(route|controller|handler|view)[^:]*:"
+scan "jsonify|request\.|import.*request|res\.(json|status|send)" | grep -iE "^[^:]*(model|repositor|entit)[^:]*:"
+```
+The filters rely on file names. If the project does not separate layers by file, use the responsibility map from Phase 1.
+
+**Do not flag:** a short handler that validates, calls a function and responds; a serializer such as `to_dict()` that only returns data.
+
+**Adjustment:** MEDIUM if it is only isolated, simple data access, with no business rule involved.
 
 ### AP-08: Mutable global state and coupling
 
@@ -152,6 +163,9 @@ The last search should find the code that **verifies** access. No results, or on
 - Global connection, cache or counter changed during requests.
 - Class that creates its own dependencies (`new Database()` in the constructor).
 - Dependency imported directly, impossible to replace in tests.
+- `if/elif` or `switch` on a type that selects behavior and must be edited for every new case (OCP).
+- Subclass that breaks what callers expect from the base: throws "not supported", ignores a parameter or returns another type (LSP).
+- Class forced to implement or receive methods it does not use (ISP).
 
 **Search**
 ```bash
@@ -159,7 +173,9 @@ scan "^ *global |^(let|var) [A-Za-z_]+ *= *(\{\}|\[\]|0|null)|^[a-z_]+ *= *(None
 scan "this\.[a-z]+ *= *new |check_same_thread *= *False"
 ```
 
-**Do not flag:** constants, the framework instance, extensions it initializes (e.g. `db = SQLAlchemy()`).
+**Do not flag:** constants, the framework instance, extensions it initializes (e.g. `db = SQLAlchemy()`); a short, stable conditional; missing interfaces or inheritance. OCP, LSP and ISP need a concrete problem in the code, not a hypothetical future one.
+
+**Adjustment:** MEDIUM if the finding is only OCP, LSP or ISP.
 
 ### AP-09: Insecure runtime configuration
 

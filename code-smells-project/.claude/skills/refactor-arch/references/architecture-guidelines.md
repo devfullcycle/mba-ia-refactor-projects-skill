@@ -6,6 +6,7 @@ Defines the target architecture and how to validate the result.
 
 - Layers and responsibilities
 - Dependency rule
+- SOLID principles
 - Where each thing goes
 - Directory structure
 - Adapting to the starting point
@@ -37,9 +38,22 @@ routes → controllers → services (if any) → models → database
 ```
 
 - Each layer only knows the ones to its right. A model never imports a controller.
+- Routes and controllers never access the database directly. Services may open a transaction, but the queries stay in models.
 - Request and response objects do not go past the controller.
 - External dependencies (connection, gateway, email) arrive by parameter or constructor and are created in the entry point.
 - Config is read in the entry point and passed on.
+
+## SOLID principles
+
+| Principle | In this architecture | Typical violation | Catalog |
+|---|---|---|---|
+| **SRP** (single responsibility) | Each class or module has one reason to change: one layer, one domain | Handler that validates, calculates, saves and responds | AP-06, AP-07 |
+| **OCP** (open/closed) | A new case is added without editing the existing flow | `if/elif` by type that grows with every new case | AP-08 |
+| **LSP** (Liskov substitution) | An implementation can replace another without the caller noticing | Subclass that throws "not supported" | AP-08 |
+| **ISP** (interface segregation) | A consumer receives only what it uses | Service that receives the whole application to send an email | AP-08 |
+| **DIP** (dependency inversion) | Services and controllers receive their dependencies | `new Database()` in the constructor, global connection | AP-08 |
+
+SRP and DIP guide every refactoring here. Apply OCP, LSP and ISP only to fix a reported finding: do not create interfaces, base classes or factories for a single implementation.
 
 ## Where each thing goes
 
@@ -152,9 +166,10 @@ If running is not possible (unavailable dependency or external service), say wha
 ## Completion criteria
 
 - [ ] Configuration is centralized, with no secrets in the code
-- [ ] Models concentrate data access
+- [ ] Models concentrate data access and know nothing about HTTP
 - [ ] Controllers have no SQL, ORM calls or business calculations
 - [ ] Routes only bind paths to controllers
+- [ ] Controllers and services receive their dependencies instead of creating them
 - [ ] Error handling is centralized
 - [ ] Entry point is clear and the start command is preserved
 - [ ] Application starts without errors

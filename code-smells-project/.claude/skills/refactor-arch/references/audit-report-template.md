@@ -27,6 +27,7 @@ CRITICAL: <n> | HIGH: <n> | MEDIUM: <n> | LOW: <n>
 
 ### [<SEVERITY>] <title>
 Pattern: <AP-NN>
+Principle: <MVC, SRP, OCP, LSP, ISP, DIP or N/A>
 File: <file>:<lines>
 Description: <what is wrong, with the evidence>
 Impact: <concrete consequence>
@@ -54,6 +55,7 @@ Total: <n> findings
 - **Impact:** say what can happen and to whom. Only claim something was tested if it was.
 - **Recommendation:** an action that Phase 3 can carry out, not a generic principle.
 - **Pattern:** the catalog code. For a real problem outside the catalog, use `Pattern: N/A` and classify it with the severity scale.
+- **Principle:** the MVC or SOLID principle the code violates. Use `MVC` for a layer violation and list more than one when it applies (`MVC, SRP`). Use `N/A` for problems of another kind, such as security, performance or naming; do not force a match.
 - **Credentials:** never copy the value. Show at most the first 4 characters (`mysq****`), because the report is usually versioned.
 - **Deprecated APIs:** summarizes the AP-15 finding; it does not count as an extra finding.
 - **Contract changes:** list every change visible to clients, such as a field removed from a response, a route that starts requiring authentication or a removed endpoint.
@@ -63,6 +65,7 @@ Total: <n> findings
 ```markdown
 ### [MEDIUM] N+1 queries in the loan listing
 Pattern: AP-10
+Principle: N/A
 File: src/loans.js:31-44
 Description: `listLoans` runs one reader query and one book query for each loan inside the loop.
 Impact: 200 loans generate 401 queries per request, and response time grows with the table.
