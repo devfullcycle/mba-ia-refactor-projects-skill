@@ -98,9 +98,18 @@ A consulta na documentação do mcp context7 deve ser obrigatória para garantir
 
 *Desafios encontrados e como resolveu*
 
-Sem o context7, a skill encontrou problemas inexistentes como por exemplo, deprecated methods que não estavam deprecated devido a versão do framework.
-Fazer todo o proecesso em um único arquivo, estava sendo inviável, e por isso foi necessário quebrar em arquivos de referência para facilitar a manutenção e atualização da skill.
+- Sem o context7, a skill encontrou problemas inexistentes como por exemplo, deprecated methods que não estavam deprecated devido a versão do framework.
+- Fazer todo o processo em um único arquivo, estava sendo inviável, e por isso foi necessário quebrar em arquivos de referência para facilitar a manutenção e atualização da skill.
+- Após o refactoring, foi necessário atualizar o README.md com as instruções de como executar cada projeto
 
 ## Resultados
 
 ## Como Executar
+
+```
+cd code-smells-project && claude "/refactor-arch ../reports/audit-project-1.md"
+
+cd ecommerce-api-legacy && claude "/refactor-arch ../reports/audit-project-2.md"
+
+cd task-manager-api && claude "/refactor-arch ../reports/audit-project-1.md"
+```
